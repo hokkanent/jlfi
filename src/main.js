@@ -1,6 +1,7 @@
 import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css'; import '@fontsource/barlow/700.css'; import '@fontsource/barlow-semi-condensed/500.css';
 import 'maplibre-gl/dist/maplibre-gl.css'; import './style.css';
-import { Map as MapGL, LngLat, AttributionControl, setWorkerUrl } from 'maplibre-gl';
+import { Map as MapGL, LngLat, AttributionControl, setWorkerUrl, addProtocol } from 'maplibre-gl';
+import { photoProtocol, prefetch } from './photo.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { mapStyle, applyEnvironment } from './mapstyle.js';
 import { environment, sunMoment } from './env.js';
@@ -11,13 +12,13 @@ import { fetchLocations, fetchStations, fetchTrains, fetchTrainsById, currentUni
 import { createUI } from './ui.js';
 import { clamp, angleDiff, dist } from './geo.js';
 
-setWorkerUrl(workerUrl);
+setWorkerUrl(workerUrl); addProtocol('photo', photoProtocol);
 const $ = q => document.querySelector(q);
 const phone = matchMedia('(pointer:coarse)').matches;
 const saved = JSON.parse(localStorage.getItem('jlfi') || '{}');
 export const state = {
   trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0,
-  opt: { light: 'nyt', trees: true, terrain: true, buildings: true, cat: 'kaikki', late: false, ...saved },
+  opt: { light: 'nyt', trees: true, terrain: true, buildings: true, photo: true, cat: 'kaikki', late: false, ...saved },
 };
 const opt = state.opt, save = () => localStorage.setItem('jlfi', JSON.stringify(opt));
 
@@ -38,12 +39,13 @@ let envKey = '';
 function updateLight(force) {
   const c = map.getCenter(); env = environment(simDate(), c.lat, c.lng);
   const k = env.alt.toFixed(0) + '|' + (env.az / 6 | 0); if (!force && k === envKey) return; envKey = k;
-  applyEnvironment(map, env); scene.setEnvironment(env); map.triggerRepaint();
+  applyEnvironment(map, env, opt.photo); scene.setEnvironment(env); map.triggerRepaint();
 }
 export function applyOptions() {
   save(); if (!map.getSource('dem')) return;
   map.setTerrain(opt.terrain ? { source: 'dem', exaggeration: 1 } : null); map.setLayoutProperty('hill', 'visibility', opt.terrain ? 'visible' : 'none');
   map.setLayoutProperty('building', 'visibility', opt.buildings ? 'visible' : 'none');
+  map.setLayoutProperty('photo', 'visibility', opt.photo ? 'visible' : 'none');
   scene.showTrees = opt.trees; updateLight(true); refreshScenery(true);
 }
 
@@ -159,6 +161,11 @@ function drawLabels(list, zoom) {
     cx.fillStyle = c === '#a566c4' ? '#fff' : '#04150c'; cx.fillText(s, x, y + .5); hits.push([x, y, Math.max(w / 2, 20), 20, t]);
   }
 }
+let aheadAt = 0;
+function loadAhead(t, now) {
+  if (!opt.photo || now - aheadAt < 1000) return; aheadAt = now;
+  for (let d = 100; d <= 700; d += 150) { const p = t.motion.at(Math.min(t.motion.disp + d, t.motion.path[t.motion.path.length - 1][2])); if (p) prefetch(p[0], p[1]); }
+}
 let last = performance.now(), drawn = 0, sceneryAt = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (document.hidden || !state.graph) { last = now; return; }
@@ -171,7 +178,7 @@ function frame(now) {
     if (near && dist(t.p[0], t.p[1], c.lng, c.lat) < reach) { setCars(t); solid.push({ id: t.id, path: t.motion, s, cars: t.cars, scale }); }
   }
   scene.placeTrains(solid);
-  if (state.ride) { rideCamera(state.ride, dt); ui.hud(); }
+  if (state.ride) { rideCamera(state.ride, dt); loadAhead(state.ride, now); ui.hud(); }
   if (near) { const q = map.getCenter(); if (now - sceneryAt > 250) { sceneryAt = now; scene.updateScenery(...(state.ride ? state.ride.p : [q.lng, q.lat]), map.getZoom()); } map.triggerRepaint(); }
   drawLabels(list, map.getZoom());
 }

@@ -6,4 +6,4 @@
 - `src/models.js` piirtää junamallit, `src/scene.js` radan, ajolangat ja puut, `src/env.js` valon auringon korkeudesta.
 - `node scripts/build-rails.mjs` hakee rataverkon uudelleen tiedostoon `public/data/rails.bin`.
 
-Lähteet: Fintraffic / Digitraffic CC BY 4.0, Väylävirasto CC BY 4.0, OpenFreeMap, OpenMapTiles, OpenStreetMap (ODbL), Terrain Tiles.
+Lähteet: Fintraffic / Digitraffic CC BY 4.0, Väylävirasto CC BY 4.0, OpenFreeMap, OpenMapTiles, OpenStreetMap (ODbL), Terrain Tiles, Maanmittauslaitoksen ortoilmakuvat CC BY 4.0 Kapsin karttapalvelusta.

@@ -16,6 +16,7 @@ export function mapStyle(e) {
       dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 12, attribution: 'Rata: <a href="https://vayla.fi/vaylista/aineistot/avoindata" target="_blank" rel="noopener">Väylävirasto</a> CC BY 4.0 | <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' },
       dem2: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 12 },
       rails: { type: 'geojson', tolerance: .6, data: { type: 'FeatureCollection', features: [] } },
+      photo: { type: 'raster', tiles: ['photo://{z}/{x}/{y}'], tileSize: 512, minzoom: 11, maxzoom: 16, bounds: [19, 59.4, 31.7, 70.2], attribution: 'Ilmakuvat: <a href="https://www.maanmittauslaitos.fi/" target="_blank" rel="noopener">Maanmittauslaitos</a> CC BY 4.0, <a href="https://kartat.kapsi.fi/" target="_blank" rel="noopener">Kapsi</a>' },
       stations: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
@@ -33,6 +34,8 @@ export function mapStyle(e) {
       road('casing', cls('motorway', 'trunk', 'primary', 'secondary', 'tertiary'), e.casing, z(8, .8, 13, 3.6, 18, 26), 9),
       road('mid', cls('primary', 'secondary', 'tertiary'), e.road, z(8, .3, 13, 2.4, 18, 22), 8),
       road('major', cls('motorway', 'trunk'), e.major, z(6, .5, 13, 3, 18, 24), 6),
+      // Piirretty maa jää alle: jos ilmakuva puuttuu, kartta näkyy silti.
+      { id: 'photo', type: 'raster', source: 'photo', minzoom: 11.5, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 13, 1], 'raster-fade-duration': 200 } },
       { id: 'railbed', type: 'line', ...s, 'source-layer': 'transportation', filter: ['all', cls('rail'), ['!=', ['get', 'brunnel'], 'tunnel']], minzoom: 13, paint: { 'line-color': e.casing, 'line-width': z(13, 1, 16, 3, 18, 11), 'line-opacity': .7 } },
       { id: 'rail', type: 'line', ...s, 'source-layer': 'transportation', filter: cls('rail'), minzoom: 13, paint: { 'line-color': e.rail, 'line-width': z(13, 1.3, 18, 2.2), 'line-opacity': ['case', ['==', ['get', 'brunnel'], 'tunnel'], .3, .9] } },
       { id: 'net', type: 'line', source: 'rails', maxzoom: 13, paint: { 'line-color': e.rail, 'line-width': z(4, .8, 9, 1.5, 13, 1.6), 'line-opacity': .85 } },
@@ -53,12 +56,18 @@ const PAINT = {
   village: ['text-color', 'label', 'text-halo-color', 'halo'], city: ['text-color', 'label', 'text-halo-color', 'halo'],
   station: ['text-color', 'label', 'text-halo-color', 'halo'], 'station-dot': ['circle-color', 'halo', 'circle-stroke-color', 'label'],
 };
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const soft = c => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * .3 + 255 * .7).toString(16).padStart(2, '0')).join('');
-export function applyEnvironment(map, e) {
+export function applyEnvironment(map, e, photo) {
+  // Ilmakuvan päällä talot ovat neutraalin vaaleita, jotta ne eivät erotu lelumaisina.
+  if (photo) e = { ...e, building: mix(e.building, '#c9c7c2', .55 * (1 - Math.max(0, (e.lamp - .3) / .7))) };
   for (const [id, p] of Object.entries(PAINT)) for (let i = 0; i < p.length; i += 2) map.setPaintProperty(id, p[i], e[p[i + 1]]);
   // Yöllä osa taloista hehkuu lämpimänä.
   const warm = `#${[0xd8, 0xa0, 0x58].map((w, i) => Math.round(parseInt(e.building.slice(1 + i * 2, 3 + i * 2), 16) * (1 - .55 * e.lamp) + w * .55 * e.lamp).toString(16).padStart(2, '0')).join('')}`;
   map.setPaintProperty('building', 'fill-extrusion-color', e.lamp > .6 ? ['case', ['==', ['%', ['to-number', ['coalesce', ['get', 'render_height'], 0]], 3], 0], warm, e.building] : e.building);
+  // Kesäpäivän ilmakuva sovitetaan auringon korkeuteen.
+  const dark = Math.max(0, (e.lamp - .3) / .7);
+  map.setPaintProperty('photo', 'raster-brightness-max', 1 - .68 * dark); map.setPaintProperty('photo', 'raster-saturation', .02 - .45 * dark); map.setPaintProperty('photo', 'raster-contrast', .06 * (1 - dark));
   map.setLight({ anchor: 'map', position: [1.5, e.az, Math.max(15, Math.min(80, 90 - e.alt))], color: e.lamp > .9 ? '#a9bfe6' : soft(e.sun), intensity: e.lamp > .9 ? .25 : .45 });
   map.setSky({ 'sky-color': e.sky, 'horizon-color': e.horizon, 'fog-color': e.fog, 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .55, 'atmosphere-blend': 0 });
 }

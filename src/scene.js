@@ -98,30 +98,34 @@ export class Scene3D {
     x.fillStyle = '#6f6a63'; x.fillRect(0, 0, 128, 64);
     for (let i = 0; i < 900; i++) { const v = 80 + Math.random() * 60 | 0; x.fillStyle = `rgb(${v},${v - 4},${v - 10})`; x.fillRect(Math.random() * 128, Math.random() * 64, 2.5, 2.5); }
     for (const y of [6, 38]) { x.fillStyle = '#a19d94'; x.fillRect(22, y, 84, 15); x.fillStyle = '#5b574f'; x.fillRect(22, y + 15, 84, 2); }
-    for (const p of [38, 86]) { x.fillStyle = '#4a3b30'; x.fillRect(p - 1, 0, 6, 64); x.fillStyle = '#c4ccd0'; x.fillRect(p, 0, 3, 64); }
     const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
     this.track = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    this.rails = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ color: '#b9c2c6', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     this.wire = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#30383b', transparent: true, opacity: .75 }));
     const pole = new THREE.CylinderGeometry(.11, .15, 7.6, 6); pole.rotateX(Math.PI / 2); pole.translate(0, 0, 3.8);
     const arm = new THREE.BoxGeometry(2.9, .08, .08); arm.translate(-1.45, 0, 6.3);
     const mat = new THREE.MeshLambertMaterial({ color: '#7e888b' });
     this.poles = new THREE.InstancedMesh(pole, mat, 900); this.arms = new THREE.InstancedMesh(arm, mat, 900);
-    for (const o of [this.track, this.wire, this.poles, this.arms]) { o.frustumCulled = false; this.scenery.add(o); }
+    for (const o of [this.track, this.rails, this.wire, this.poles, this.arms]) { o.frustumCulled = false; this.scenery.add(o); }
   }
 
   buildTrack(lon, lat) {
     const g = this.graph; if (!g) return;
-    const pos = [], uv = [], idx = [], wire = [], M = new THREE.Matrix4(); let np = 0;
+    const pos = [], uv = [], idx = [], wire = [], rp = [], ri = [], M = new THREE.Matrix4(); let np = 0;
     for (const id of edgesNear(g, lon, lat, R_TRACK)) {
       const e = g.edges[id]; if (e.flags & 2) continue; // tunneli
       const steps = new Set(e.cum); for (let s = 0; s < e.len; s += 15) steps.add(s);
       const ss = [...steps].sort((a, b) => a - b), P = ss.map(s => { const p = g.at(e, s); return Math.abs(p[0] - lon) * 52000 < R_TRACK && Math.abs(p[1] - lat) * 111195 < R_TRACK ? [...this.local(p[0], p[1], this.ground(p[0], p[1]) + .3), s, p] : null; });
-      let prev = -1, wp = null, next = 0;
+      let prev = -1, rprev = 0, wp = null, next = 0;
       for (let i = 0; i < P.length; i++) {
         const p = P[i]; if (!p) { prev = -1; wp = null; continue; }
         const q = P[i + 1] || p, r = P[i - 1] || p, dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l, b = pos.length / 3;
         pos.push(p[0] - nx * 1.95, p[1] - ny * 1.95, p[2], p[0] + nx * 1.95, p[1] + ny * 1.95, p[2]); uv.push(0, p[3] / 1.22, 1, p[3] / 1.22);
-        if (prev >= 0) idx.push(prev, prev + 1, b, b, prev + 1, b + 1); prev = b;
+        if (prev >= 0) idx.push(prev, prev + 1, b, b, prev + 1, b + 1);
+        const rb = rp.length / 3; // kiskot: pinta ja kylki kummallekin
+        for (const o of [-.8, -.72, .72, .8]) rp.push(p[0] + nx * o, p[1] + ny * o, p[2] + .13, p[0] + nx * o, p[1] + ny * o, p[2]);
+        if (prev >= 0) for (const [m, n] of [[0, 2], [0, 1], [2, 3], [4, 6], [4, 5], [6, 7]]) ri.push(rprev + m, rprev + n, rb + m, rb + m, rprev + n, rb + n);
+        rprev = rb; prev = b;
         if (e.flags & 1) {
           const w = [p[0], p[1], p[2] + 5.9]; if (wp) wire.push(...wp, ...w, wp[0], wp[1], wp[2] + 1, w[0], w[1], w[2] + 1); wp = w;
           if (p[3] >= next && np < 900 && e.len > 40) {
@@ -134,8 +138,8 @@ export class Scene3D {
         }
       }
     }
-    const set = (o, a, i) => { o.geometry.dispose(); const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); if (i) { q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(i); q.computeVertexNormals(); const nn = q.attributes.normal; for (let j = 0; j < nn.count; j++) nn.setXYZ(j, 0, 0, 1); } o.geometry = q; };
-    set(this.track, pos, idx); set(this.wire, wire);
+    const set = (o, a, i, t) => { o.geometry.dispose(); const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); if (i) { q.setIndex(i); const nn = new Float32Array(a.length); for (let j = 2; j < nn.length; j += 3) nn[j] = 1; q.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); if (t) q.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); } o.geometry = q; };
+    set(this.track, pos, idx, uv); set(this.rails, rp, ri); set(this.wire, wire);
     this.poles.count = this.arms.count = np; this.poles.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = true;
   }
   unlocal(x, y) {
