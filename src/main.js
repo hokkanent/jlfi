@@ -139,7 +139,7 @@ const every = (fn, ms, onErr) => { const run = async () => { if (!document.hidde
 // ---------- kamera ----------
 const orbit = { yaw: 24, pitch: 70, d: 120 }; let camBrg = null;
 // Paikaltaan katsottavat näkymät: katseen lepoasento (junan kulkusuunnasta, pystysuora = 90), kuvakulma pysty- ja vaakaruudulla, kääntövara.
-const SEAT = { cab: { yaw: 0, pitch: 84, fov: [50, 42], turn: 28 }, window: { yaw: 78, pitch: 86, fov: [62, 46], turn: 26 } }, TILT = 9;
+const SEAT = { cab: { yaw: 0, pitch: 84, fov: [50, 42], turn: 75 }, window: { yaw: 78, pitch: 86, fov: [62, 46], turn: 26 } }, TILT = 9;
 // Vetäminen kääntää katsetta heti, puhelimen kallistus tavoitetta (aim), jota katse seuraa tasaisesti ilman käden tärinää.
 const look = { yaw: 0, pitch: 0 }, aim = { yaw: 0, pitch: 0 }, TILT_GAIN = 1.3; let lens = null;
 const aimBy = (yaw, pitch, turn) => { aim.yaw = clamp(aim.yaw + yaw, -turn, turn); aim.pitch = clamp(aim.pitch + pitch, -TILT, TILT); };
