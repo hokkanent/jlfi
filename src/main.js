@@ -10,6 +10,7 @@ import { RailGraph } from './railgraph.js'; import { decodeRails } from './railc
 import { consist, carLength } from './models.js';
 import { fetchLocations, fetchStations, fetchTrains, fetchTrainsById, currentUnits } from './data.js';
 import { createUI } from './ui.js';
+import { trainHash, parseHash, notRunning } from './share.js';
 import { clamp, angleDiff, dist } from './geo.js';
 
 setWorkerUrl(workerUrl); addProtocol('photo', photoProtocol);
@@ -99,7 +100,7 @@ const every = (fn, ms, onErr) => { const run = async () => { if (!document.hidde
 const orbit = { yaw: 24, pitch: 70, d: 120 }; let camBrg = null;
 export function startRide(t) {
   state.ride = t; state.selected = t; state.view = 'chase'; Object.assign(orbit, { yaw: 24, pitch: 70, d: innerWidth < 700 ? 135 : 105 }); camBrg = null;
-  map.setCenterClampedToGround(false); document.body.classList.add('riding'); location.replace('#juna=' + t.num); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].disable();
+  map.setCenterClampedToGround(false); document.body.classList.add('riding'); location.replace(trainHash(t)); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].disable();
   ui.ride(); wakeLock();
 }
 export function stopRide() {
@@ -224,4 +225,11 @@ Promise.all([styleReady, railsReady]).then(() => map.getSource('rails').setData(
   requestAnimationFrame(frame); let first = true;
   every(async () => { ingest(await fetchLocations()); if (first) { first = false; every(details, 30e3); openHash(); } }, 5000, down);
 })();
-function openHash() { const m = location.hash.match(/^#(juna|asema)=(.+)$/); if (!m) return; if (m[1] === 'asema') { const s = state.stations.get(decodeURIComponent(m[2])); if (s) { ui.station(s.code); flyToStation(s); } return; } const t = [...state.trains.values()].find(x => x.num === +m[2]); if (t) { ui.train(t); setTimeout(() => flyToTrain(t), 300); } else ui.toast(`Juna ${m[2]} ei ole nyt liikkeellä.`); }
+async function openHash() {
+  const h = parseHash(location.hash); if (!h) return;
+  if (h.station) { const s = state.stations.get(h.station); if (s) { ui.station(s.code); flyToStation(s); } return; }
+  const t = [...state.trains.values()].find(x => x.num === h.num && (!h.date || x.date === h.date));
+  if (t) { ui.train(t); setTimeout(() => flyToTrain(t), 300); return; }
+  let d = null; if (h.date) try { [d] = await fetchTrainsById(h.date, [h.num]); } catch (e) { console.warn(e); }
+  ui.toast(notRunning(h.num, d, Date.now()));
+}
