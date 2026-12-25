@@ -16,7 +16,7 @@ import { clamp, angleDiff, dist } from './geo.js';
 setWorkerUrl(workerUrl); addProtocol('photo', photoProtocol);
 const $ = q => document.querySelector(q);
 const phone = matchMedia('(pointer:coarse)').matches;
-const saved = JSON.parse(localStorage.getItem('raidelintu') || localStorage.getItem('jlfi') || '{}');
+const saved = JSON.parse(localStorage.getItem('raidelintu') || '{}');
 export const state = {
   trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0,
   opt: { light: 'nyt', trees: true, terrain: true, buildings: true, photo: true, cat: 'kaikki', late: false, ...saved },
@@ -52,7 +52,7 @@ export function applyOptions() {
   save(); if (!map.getSource('dem')) return;
   map.setTerrain(opt.terrain ? { source: 'dem', exaggeration: 1 } : null); map.setLayoutProperty('hill', 'visibility', opt.terrain ? 'visible' : 'none');
   map.setLayoutProperty('building', 'visibility', opt.buildings ? 'visible' : 'none');
-  map.setLayoutProperty('photo', 'visibility', opt.photo ? 'visible' : 'none');
+  for (const id of ['photo-base', 'photo']) map.setLayoutProperty(id, 'visibility', opt.photo ? 'visible' : 'none');
   scene.showTrees = opt.trees; updateLight(true); refreshScenery(true);
 }
 
@@ -171,7 +171,14 @@ function drawLabels(list, zoom) {
 let aheadAt = 0;
 function loadAhead(t, now) {
   if (!opt.photo || now - aheadAt < 1000) return; aheadAt = now;
-  for (let d = 100; d <= 700; d += 150) { const p = t.motion.at(Math.min(t.motion.disp + d, t.motion.path[t.motion.path.length - 1][2])); if (p) prefetch(p[0], p[1]); }
+  // Matka vastaa noin 15 sekunnin ajoa. Reitti tunnetaan enintään 700 m viimeisen havainnon ohi.
+  const m = t.motion, end = m.path.at(-1)?.[2]; if (end === undefined || m.disp === null) return;
+  const reach = clamp(t.speed / 3.6 * 15, 300, 900), pts = [];
+  for (const d of [...Array(Math.floor(reach / 100) + 1).keys()].map(i => i * 100).concat(-100)) {
+    const p = m.at(Math.min(m.disp + d, end)); if (!p) continue;
+    pts.push(state.view === 'window' ? offset(p[0], p[1], p[2] + 90, 150) : p); // ikkunasta näkyy vain oikea puoli
+  }
+  prefetch(pts, map.getZoom());
 }
 let last = performance.now(), drawn = 0, sceneryAt = 0;
 function frame(now) {

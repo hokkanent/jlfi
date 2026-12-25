@@ -16,7 +16,8 @@ export function mapStyle(e) {
       dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 12, attribution: 'Rata: <a href="https://vayla.fi/vaylista/aineistot/avoindata" target="_blank" rel="noopener">Väylävirasto</a> CC BY 4.0 | <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' },
       dem2: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 12 },
       rails: { type: 'geojson', tolerance: .6, data: { type: 'FeatureCollection', features: [] } },
-      photo: { type: 'raster', tiles: ['photo://{z}/{x}/{y}'], tileSize: 512, minzoom: 11, maxzoom: 16, bounds: [19, 59.4, 31.7, 70.2], attribution: 'Ilmakuvat: <a href="https://www.maanmittauslaitos.fi/" target="_blank" rel="noopener">Maanmittauslaitos</a> CC BY 4.0, <a href="https://kartat.kapsi.fi/" target="_blank" rel="noopener">Kapsi</a>' },
+      photoBase: { type: 'raster', tiles: ['photo://{z}/{x}/{y}'], tileSize: 512, minzoom: 11, maxzoom: 14, bounds: [19, 59.4, 31.7, 70.2] },
+      photo: { type: 'raster', tiles: ['photo://{z}/{x}/{y}'], tileSize: 512, minzoom: 11, maxzoom: 16, bounds: [19, 59.4, 31.7, 70.2], attribution: '<a href="https://www.maanmittauslaitos.fi/" target="_blank" rel="noopener">Maanmittauslaitoksen</a> ortokuvat 9/2024, CC BY 4.0, <a href="https://kartat.kapsi.fi/" target="_blank" rel="noopener">Kapsi</a>' },
       stations: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
@@ -35,6 +36,8 @@ export function mapStyle(e) {
       road('mid', cls('primary', 'secondary', 'tertiary'), e.road, z(8, .3, 13, 2.4, 18, 22), 8),
       road('major', cls('motorway', 'trunk'), e.major, z(6, .5, 13, 3, 18, 24), 6),
       // Piirretty maa jää alle: jos ilmakuva puuttuu, kartta näkyy silti.
+      // Karkea kuva tarkan alla: muutama ruutu riittää, eikä maisemaan jää aukkoja, kun tarkka kuva on vielä matkalla.
+      { id: 'photo-base', type: 'raster', source: 'photoBase', minzoom: 14, paint: { 'raster-fade-duration': 0 } },
       { id: 'photo', type: 'raster', source: 'photo', minzoom: 11.5, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 13, 1], 'raster-fade-duration': 200 } },
       { id: 'railbed', type: 'line', ...s, 'source-layer': 'transportation', filter: ['all', cls('rail'), ['!=', ['get', 'brunnel'], 'tunnel']], minzoom: 13, paint: { 'line-color': e.casing, 'line-width': z(13, 1, 16, 3, 18, 11), 'line-opacity': .7 } },
       { id: 'rail', type: 'line', ...s, 'source-layer': 'transportation', filter: cls('rail'), minzoom: 13, paint: { 'line-color': e.rail, 'line-width': z(13, 1.3, 18, 2.2), 'line-opacity': ['case', ['==', ['get', 'brunnel'], 'tunnel'], .3, .9] } },
@@ -67,7 +70,7 @@ export function applyEnvironment(map, e, photo) {
   map.setPaintProperty('building', 'fill-extrusion-color', e.lamp > .6 ? ['case', ['==', ['%', ['to-number', ['coalesce', ['get', 'render_height'], 0]], 3], 0], warm, e.building] : e.building);
   // Kesäpäivän ilmakuva sovitetaan auringon korkeuteen.
   const dark = Math.max(0, (e.lamp - .3) / .7);
-  map.setPaintProperty('photo', 'raster-brightness-max', 1 - .68 * dark); map.setPaintProperty('photo', 'raster-saturation', .02 - .45 * dark); map.setPaintProperty('photo', 'raster-contrast', .06 * (1 - dark));
+  for (const id of ['photo-base', 'photo']) { map.setPaintProperty(id, 'raster-brightness-max', 1 - .68 * dark); map.setPaintProperty(id, 'raster-saturation', .02 - .45 * dark); map.setPaintProperty(id, 'raster-contrast', .06 * (1 - dark)); }
   map.setLight({ anchor: 'map', position: [1.5, e.az, Math.max(15, Math.min(80, 90 - e.alt))], color: e.lamp > .9 ? '#a9bfe6' : soft(e.sun), intensity: e.lamp > .9 ? .25 : .45 });
   map.setSky({ 'sky-color': e.sky, 'horizon-color': e.horizon, 'fog-color': e.fog, 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .55, 'atmosphere-blend': 0 });
 }
