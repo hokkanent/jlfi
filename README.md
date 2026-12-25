@@ -2,6 +2,8 @@
 
 **Kokeile: https://hokkanent.github.io/jlfi/**
 
+> **Tämä on kokeellinen projekti.** Kartta voi muuttua, toimia väärin tai olla poissa käytöstä ilman ennakkoilmoitusta. Tarkista matkasi aikataulut aina junayhtiöltä.
+
 JLFI näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulotteisella kartalla. Voit katsoa koko maata kerralla, lähentää yhteen junaan ja nousta sen kyytiin. Nimi tulee sanoista joukkoliikenne ja Suomi (FI). Esikuvana on Alankomaiden joukkoliikennekartta [OVNL](https://ovnl.matttimmermans.com).
 
 ![Tampereen asema ilmakuvan ja 3D-talojen kanssa](docs/tampere.jpg)
@@ -110,4 +112,4 @@ GitHub Pages julkaisee haaran `gh-pages`. Lähdekoodi on haarassa `main`. Päivi
 
 Koodille ei ole vielä valittu lisenssiä. Tietoaineistoilla on omat lisenssinsä, jotka on lueteltu yllä.
 
-JLFI on harrasteprojekti, joka ei liity Fintrafficiin, Väylävirastoon eikä junayhtiöihin. Älä käytä sitä matkan ainoana aikataulutietona.
+JLFI on kokeellinen harrasteprojekti, joka ei liity Fintrafficiin, Väylävirastoon eikä junayhtiöihin.
