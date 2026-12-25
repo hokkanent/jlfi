@@ -9,5 +9,5 @@ for (const [dir, p] of Object.entries(lock)) {
   if (!text) missing.push(dir);
   out.push(`${'='.repeat(78)}\n${dir.replace(/^.*node_modules\//, '')} ${p.version}${p.license ? ` (${p.license})` : ''}\n${'='.repeat(78)}\n\n${text || 'Lisenssitekstiä ei ole paketissa.'}\n`);
 }
-fs.writeFileSync('public/licenses.txt', 'JLFI:n käyttämien kirjastojen ja fonttien lisenssit\n\n' + out.join('\n'));
+fs.writeFileSync('public/licenses.txt', 'Raidelinnun käyttämien kirjastojen ja fonttien lisenssit\n\n' + out.join('\n'));
 console.log(out.length, 'pakettia, tekstiä ei löytynyt:', missing);

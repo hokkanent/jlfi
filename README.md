@@ -1,10 +1,10 @@
-# JLFI – Suomen junat 3D-kartalla
+# Raidelintu – Suomen junat reaaliajassa 3D-kartalla
 
-**Kokeile: https://hokkanent.github.io/jlfi/**
+**Kokeile: https://hokkanent.github.io/raidelintu/**
 
 > **Tämä on kokeellinen projekti.** Kartta voi muuttua, toimia väärin tai olla poissa käytöstä ilman ennakkoilmoitusta. Tarkista matkasi aikataulut aina junayhtiöltä.
 
-JLFI näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulotteisella kartalla. Voit katsoa koko maata kerralla, lähentää yhteen junaan ja nousta sen kyytiin. Nimi tulee sanoista joukkoliikenne ja Suomi (FI). Esikuvana on Alankomaiden joukkoliikennekartta [OVNL](https://ovnl.matttimmermans.com).
+Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulotteisella kartalla. Voit katsoa koko maata kerralla, lähentää yhteen junaan ja nousta sen kyytiin. Nimi tulee siitä, että raiteita katsotaan lintuperspektiivistä. Esikuvana on Alankomaiden joukkoliikennekartta [OVNL](https://ovnl.matttimmermans.com).
 
 ![Tampereen asema ilmakuvan ja 3D-talojen kanssa](docs/tampere.jpg)
 
@@ -51,15 +51,15 @@ Sivu on pelkkiä staattisia tiedostoja. Omaa palvelinta, tietokantaa tai API-ava
 Tarvitset Node.js:n (kehitetty versiolla 22).
 
 ```sh
-git clone https://github.com/hokkanent/jlfi
-cd jlfi
+git clone https://github.com/hokkanent/raidelintu
+cd raidelintu
 npm install
 npm run dev      # kehityspalvelin
 npm test         # liikelaskennan testit
 npm run build    # valmis sivu kansioon dist/
 ```
 
-Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä `jlfi`.
+Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä `raidelintu`.
 
 ### Tiedostot
 
@@ -114,6 +114,6 @@ Koodi on [MIT-lisenssillä](LICENSE): sitä saa käyttää, muokata ja jakaa, ku
 
 MIT-lisenssi ei koske tietoaineistoja, vaan niillä on yllä luetellut lisenssinsä ja lähde pitää mainita. Tämä koskee myös tiedostoa `public/data/rails.bin`. Se on tehty Väyläviraston aineistosta ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fi)) katkaisemalla raiteet vaihteista, yksinkertaistamalla niiden muotoa ja lisäämällä tieto sähköistyksestä ja tunneleista. Repossa olevissa kuvakaappauksissa näkyy samoja aineistoja.
 
-Kirjastojen ja fonttien lisenssit kootaan tiedostoon [licenses.txt](https://hokkanent.github.io/jlfi/licenses.txt), kun sivu rakennetaan.
+Kirjastojen ja fonttien lisenssit kootaan tiedostoon [licenses.txt](https://hokkanent.github.io/raidelintu/licenses.txt), kun sivu rakennetaan.
 
-JLFI on kokeellinen harrasteprojekti, joka ei liity Fintrafficiin, Väylävirastoon eikä junayhtiöihin.
+Raidelintu on kokeellinen harrasteprojekti, joka ei liity Fintrafficiin, Väylävirastoon eikä junayhtiöihin.
