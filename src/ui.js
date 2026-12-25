@@ -73,6 +73,9 @@ export function createUI(app, act) {
     sheet.querySelectorAll('[data-c]').forEach(c => (c.onchange = () => { o[c.dataset.c] = c.checked; act.applyOptions(); count(); }));
   }
 
+  // Vihje kerran käynnillä, kunnes kävijä on kerran kääntänyt kameraa.
+  let hinted = false;
+  const hint = () => { if (hinted || state.opt.turned || state.view !== 'chase') return; hinted = true; toast(`Katsele ympärille vetämällä ${matchMedia('(pointer: coarse)').matches ? 'sormella' : 'hiirellä'}.`); };
   function rideUI() {
     const t = state.ride; ride.hidden = !t; if (!t) { ride.innerHTML = ''; return; }
     ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Ulkoa'], ['cab', 'Ohjaamo'], ['window', 'Ikkuna']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="ic share" aria-label="Jaa juna">${SHARE}</button><button class="off">Poistu</button></div>${act.tiltSupported() ? `<button class="ic tilt" aria-label="Käännä katsetta puhelinta kallistamalla" aria-pressed="${state.tilt}" ${state.view === 'chase' ? 'hidden' : ''}>${TILT}</button>` : ''}`;
@@ -82,7 +85,7 @@ export function createUI(app, act) {
     };
     ride.querySelector('.share').onclick = e => share(t, e.currentTarget);
     ride.querySelector('.off').onclick = () => { act.stopRide(); train(t); };
-    ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; if (tilt) tilt.hidden = state.view === 'chase'; ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); })); hudAt = 0; hud();
+    ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; if (tilt) tilt.hidden = state.view === 'chase'; ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#toast').hidden = true; hint(); })); hudAt = 0; hud(); hint();
   }
   /** Puhelimen oma jakovalikko; jos sitä ei ole, linkki kopioidaan. */
   async function share(t, btn) {
