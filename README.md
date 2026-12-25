@@ -85,7 +85,7 @@ Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä
 | `src/tilt.js` | Puhelimen kallistus katseen kääntönä |
 | `src/interior.js` | Ohjaamon ja ikkunan reunat |
 | `src/wipers.js` | Ohjaamon pyyhkijät ja tuulilasin pisarat |
-| `src/horn.js` | Äänitorvi, ääni lasketaan selaimessa |
+| `src/horn.js`, `src/horn.mp3` | Äänitorvi ja sen äänitys |
 | `src/full.js` | Koko ruudun tila |
 | `src/spill.js` | Matkustamon ikkunoista maastoon lankeava valo |
 | `src/mapstyle.js` | Pohjakartan ulkoasu |
@@ -125,6 +125,7 @@ Sama yöajo piirtää junien jakokuvat (`scripts/share-images.mjs`): junan numer
 | Ilmakuvat | [Maanmittauslaitoksen](https://www.maanmittauslaitos.fi/) ortokuvat 9/2024 (ajankohta Kapsin rajapinnan mukaan), jakelu [Kapsin karttapalvelusta](https://kartat.kapsi.fi/) | CC BY 4.0 |
 | Säähavainnot | [Ilmatieteen laitos](https://www.ilmatieteenlaitos.fi/avoin-data) | CC BY 4.0 |
 | Tähdet | [d3-celestial](https://github.com/ofrohn/d3-celestial) | BSD-3-Clause |
+| Äänitorven ääni | [Garuda1982, Freesound](https://freesound.org/people/Garuda1982/sounds/543432/), leikattu, tasattu ja pakattu | CC BY 4.0 |
 | Pohjakartta ja talot | [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL (OpenStreetMap) |
 | Maaston korkeudet | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Avoimia lähteitä, [luettelo](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
 
@@ -142,7 +143,7 @@ Sama yöajo piirtää junien jakokuvat (`scripts/share-images.mjs`): junan numer
 
 Koodi on [MIT-lisenssillä](LICENSE): sitä saa käyttää, muokata ja jakaa, kun tekijänoikeusilmoitus säilyy mukana.
 
-MIT-lisenssi ei koske tietoaineistoja, vaan niillä on yllä luetellut lisenssinsä ja lähde pitää mainita. Tämä koskee myös tiedostoa `public/data/rails.bin`. Se on tehty Väyläviraston aineistosta ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fi)) katkaisemalla raiteet vaihteista, yksinkertaistamalla niiden muotoa ja lisäämällä tieto sähköistyksestä ja tunneleista. Repossa olevissa kuvakaappauksissa näkyy samoja aineistoja.
+MIT-lisenssi ei koske tietoaineistoja, vaan niillä on yllä luetellut lisenssinsä ja lähde pitää mainita. Äänitorven äänitys `src/horn.mp3` on CC BY 4.0 -lisenssillä. Lähteen mainitseminen koskee myös tiedostoa `public/data/rails.bin`. Se on tehty Väyläviraston aineistosta ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fi)) katkaisemalla raiteet vaihteista, yksinkertaistamalla niiden muotoa ja lisäämällä tieto sähköistyksestä ja tunneleista. Repossa olevissa kuvakaappauksissa näkyy samoja aineistoja.
 
 Kirjastojen ja fonttien lisenssit kootaan tiedostoon [licenses.txt](https://hokkanent.github.io/raidelintu/licenses.txt), kun sivu rakennetaan.
 
