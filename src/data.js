@@ -1,6 +1,6 @@
 // Fintraffic / Digitraffic, CC BY 4.0
 const API = 'https://rata.digitraffic.fi/api';
-const HEAD = { 'Digitraffic-User': 'Raiteilla/0.1' };
+const HEAD = { 'Digitraffic-User': 'JLFI/0.1' };
 async function get(path) {
   const r = await fetch(API + path, { headers: HEAD });
   if (!r.ok) throw Object.assign(new Error('Digitraffic ' + r.status), { status: r.status });

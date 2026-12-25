@@ -1,4 +1,4 @@
-# Raiteilla – Suomen junat 3D-kartalla
+# JLFI – Suomen junat 3D-kartalla
 
 `npm install`, `npm run dev`, `npm test`, `npm run build` (tulos kansioon `dist/`, toimii missä tahansa staattisessa palvelussa, myös alikansiossa).
 

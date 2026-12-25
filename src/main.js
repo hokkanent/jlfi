@@ -14,12 +14,12 @@ import { clamp, angleDiff, dist } from './geo.js';
 setWorkerUrl(workerUrl);
 const $ = q => document.querySelector(q);
 const phone = matchMedia('(pointer:coarse)').matches;
-const saved = JSON.parse(localStorage.getItem('raiteilla') || '{}');
+const saved = JSON.parse(localStorage.getItem('jlfi') || '{}');
 export const state = {
   trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0,
   opt: { light: 'nyt', trees: true, terrain: true, buildings: true, cat: 'kaikki', late: false, ...saved },
 };
-const opt = state.opt, save = () => localStorage.setItem('raiteilla', JSON.stringify(opt));
+const opt = state.opt, save = () => localStorage.setItem('jlfi', JSON.stringify(opt));
 
 let env = environment(new Date(), 61.5, 24.5);
 const map = new MapGL({
@@ -30,7 +30,7 @@ map.addControl(new AttributionControl({ compact: true, customAttribution: 'Junat
 setTimeout(() => $('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 6000);
 const scene = new Scene3D(map);
 export const app = { map, scene, state };
-if (import.meta.env.DEV || location.search.includes('debug')) window.ovfi = app;
+if (import.meta.env.DEV || location.search.includes('debug')) window.jlfi = app;
 
 // ---------- valo ----------
 const simDate = () => { if (opt.light === 'nyt') return new Date(); const c = map.getCenter(); return sunMoment(opt.light, c.lat, c.lng); };
