@@ -4,7 +4,7 @@
 
 **Kokeile: https://hokkanent.github.io/raidelintu/**
 
-Nouse junan kyytiin: seuraa mitä tahansa Suomen junaa takaa, ohjaamosta tai ikkunapaikalta.
+Nouse junan kyytiin: seuraa mitä tahansa Suomen junaa ulkoa, ohjaamosta tai ikkunapaikalta.
 
 *Raidelintu is a live 3D map of trains in Finland. Pick a train and ride along from behind, in the cab or by the window. Built with MapLibre GL JS, three.js and open data.*
 
@@ -15,13 +15,13 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 ## Mitä kartalla voi tehdä
 
 - **Seurata junia.** Kauko-, lähi- ja tavarajunat sekä vaihtotyöt näkyvät sitä mukaa kuin niistä saadaan sijainti. Vihreä on kaukojuna, violetti lähijuna ja harmaa muu juna. Keltainen reunus kertoo vähintään viiden minuutin myöhästymisestä.
-- **Nousta kyytiin.** Junaa voi seurata takaa, ohjaamosta tai ikkunapaikalta. Takaa katsottaessa vetäminen kiertää kameraa ja nipistys tai rulla muuttaa etäisyyttä. Ohjaamossa ja ikkunapaikalla vetäminen kääntää katsetta rajatusti, puhelimella halutessa myös laitteen kallistaminen, ja ikkunan reunat tulevat näkyviin.
+- **Nousta kyytiin.** Junaa voi seurata ulkoa, ohjaamosta tai ikkunapaikalta. Ulkoa katsottaessa vetäminen kiertää kameraa ja nipistys tai rulla muuttaa etäisyyttä. Ohjaamossa ja ikkunapaikalla vetäminen kääntää katsetta rajatusti, puhelimella halutessa myös laitteen kallistaminen, ja ikkunan reunat tulevat näkyviin.
 - **Katsoa junan tiedot.** Reitti, pysähdykset, raiteet, nopeus, myöhästyminen ja kokoonpano.
 - **Katsoa aseman lähdöt.** Napauta asemaa tai hae se nimellä.
 - **Vaihtaa näkymää.** Valo seuraa oikeaa aurinkoa, tai sen voi asettaa aamuksi, päiväksi, illaksi tai yöksi. Ilmakuvat, maaston muodot, puut ja rakennukset saa pois päältä.
 - **Jakaa linkin.** Osoite muuttuu valinnan mukaan, esimerkiksi `#juna=27` tai `#asema=TPE`.
 
-![Kyydissä takaa, ohjaamosta ja Tampereen asema puhelimella](docs/puhelin.jpg)
+![Kyydissä ulkoa, ohjaamosta ja Tampereen asema puhelimella](docs/puhelin.jpg)
 
 Näppäimistöllä `/` avaa haun ja `Esc` sulkee paneelin tai poistuu kyydistä.
 
