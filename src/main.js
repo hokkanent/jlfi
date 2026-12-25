@@ -14,12 +14,12 @@ import { clamp, angleDiff, dist } from './geo.js';
 setWorkerUrl(workerUrl);
 const $ = q => document.querySelector(q);
 const phone = matchMedia('(pointer:coarse)').matches;
-const saved = JSON.parse(localStorage.getItem('ovfi') || '{}');
+const saved = JSON.parse(localStorage.getItem('raiteilla') || '{}');
 export const state = {
   trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0,
   opt: { light: 'nyt', trees: true, terrain: true, buildings: true, cat: 'kaikki', late: false, ...saved },
 };
-const opt = state.opt, save = () => localStorage.setItem('ovfi', JSON.stringify(opt));
+const opt = state.opt, save = () => localStorage.setItem('raiteilla', JSON.stringify(opt));
 
 let env = environment(new Date(), 61.5, 24.5);
 const map = new MapGL({
