@@ -191,12 +191,11 @@ const label = t => t.line || (t.type === 'HL' ? 'L' : t.type ? `${t.type === 'PY
 function drawLabels(list, zoom) {
   const W = innerWidth, H = innerHeight, r = Math.min(devicePixelRatio, 2);
   if (cv.width !== (W * r | 0) || cv.height !== (H * r | 0)) { cv.width = W * r; cv.height = H * r; }
-  cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H); hits = [];
+  cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H); hits = []; if (state.ride) return; // kyydissä maisema on pääosassa, joten muiden junien lappuja ei näytetä
   const text = zoom >= 7.6, fs = zoom > 10 ? 14 : 12, on = zoom > 13.8; cx.font = `600 ${fs}px Barlow`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const far = map.transform?.cameraToCenterDistance ? map.transform.cameraToCenterDistance * 7 : 1e9;
   const out = [];
   for (const t of list) {
-    if (state.ride && (t === state.ride || state.view !== 'chase')) continue;
     const z = zoom > 9 ? scene.ground(t.p[0], t.p[1]) + (on ? 7 * t.scale : 0) : 0, q = scene.project(t.p[0], t.p[1], z, W, H); if (!q || q[2] > far || q[0] < -40 || q[0] > W + 40 || q[1] < -20 || q[1] > H + 40) continue;
     out.push([q, t]);
   }
