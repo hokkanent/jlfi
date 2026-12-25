@@ -1,5 +1,7 @@
 # Raidelintu – Suomen junat reaaliajassa 3D-kartalla
 
+[![Raidelintu: Suomen junat reaaliajassa 3D-kartalla](public/og.jpg)](https://hokkanent.github.io/raidelintu/)
+
 **Kokeile: https://hokkanent.github.io/raidelintu/**
 
 Nouse junan kyytiin: seuraa mitä tahansa Suomen junaa takaa, ohjaamosta tai ikkunapaikalta.
@@ -9,8 +11,6 @@ Nouse junan kyytiin: seuraa mitä tahansa Suomen junaa takaa, ohjaamosta tai ikk
 > **Tämä on kokeellinen projekti.** Kartta voi muuttua, toimia väärin tai olla poissa käytöstä ilman ennakkoilmoitusta. Tarkista matkasi aikataulut aina junayhtiöltä.
 
 Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulotteisella kartalla. Voit katsoa koko maata kerralla, lähentää yhteen junaan ja nousta sen kyytiin. Nimi tulee siitä, että raiteita katsotaan lintuperspektiivistä. Esikuvana on Alankomaiden joukkoliikennekartta [OVNL](https://ovnl.matttimmermans.com).
-
-![Tampereen asema ilmakuvan ja 3D-talojen kanssa](docs/tampere.jpg)
 
 ## Mitä kartalla voi tehdä
 
@@ -24,6 +24,8 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 ![Kyydissä takaa, ohjaamosta ja Tampereen asema puhelimella](docs/puhelin.jpg)
 
 Näppäimistöllä `/` avaa haun ja `Esc` sulkee paneelin tai poistuu kyydistä.
+
+![Tampereen asema ilmakuvan ja 3D-talojen kanssa](docs/tampere.jpg)
 
 ## Mikä on totta ja mikä kuvitusta
 
