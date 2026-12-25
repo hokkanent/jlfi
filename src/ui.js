@@ -83,9 +83,9 @@ export function createUI(app, act) {
   /** Vallitseva sää asetuksen alle; tyhjä, kunnes havainnot on haettu. */
   function weather() { const p = mode === 'layers' && sheet.querySelector('[data-w]'); if (p) { const s = act.weatherText(); p.textContent = s && 'Nyt ' + s; p.hidden = !s; } }
 
-  // Vihje kerran käynnillä, kunnes kävijä on kerran kääntänyt kameraa.
+  // Vihje kerran käynnillä, ensimmäiseen kyytiin noustessa. Junan vaihtaminen ei tuo sitä uudelleen.
   let hinted = false, fullTip = false, hornTip = false;
-  const hint = () => { if (hinted || state.opt.turned || state.view !== 'chase') return; hinted = true; toast(`Voit liikuttaa näkymää ${matchMedia('(pointer: coarse)').matches ? 'sormella' : 'hiirellä'}.`); };
+  const hint = () => { if (hinted || state.view !== 'chase') return; hinted = true; toast(`Voit liikuttaa näkymää ${matchMedia('(pointer: coarse)').matches ? 'sormella' : 'hiirellä'}.`); };
   // Vaakatilassa kyydin painikkeet häipyvät, kun ruutuun ei kosketa. Napautus tuo ne takaisin, katseen kääntäminen ei.
   let idleT; const wake = () => {
     document.body.classList.remove('idle'); clearTimeout(idleT);

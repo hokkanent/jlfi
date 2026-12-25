@@ -202,7 +202,6 @@ function rideCamera(t, dt) {
       if (pts.size > 1) return; const k = map.getVerticalFieldOfView() / innerHeight;
       aimBy(-dx * k * 1.3, dy * k, seat.turn); look.yaw = aim.yaw; look.pitch = aim.pitch; return;
     }
-    if (!opt.turned && Math.abs(dx) + Math.abs(dy) > 3) { opt.turned = true; save(); }
     if (pts.size === 1) { orbit.yaw = (orbit.yaw + dx * .35) % 360; orbit.pitch = clamp(orbit.pitch - dy * .2, 15, 84); }
     else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) orbit.d = clamp(orbit.d * pinch / d, 18, 700); pinch = d; }
   });
