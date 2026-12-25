@@ -111,7 +111,7 @@ GitHub Pages julkaisee haaran `gh-pages`. Lähdekoodi on haarassa `main`. Päivi
 ## Tunnetut rajoitukset
 
 - Sivua on testattu ohjelmallisesti ohjatulla Chrome-selaimella, myös puhelimen kokoisena. Sujuvuutta oikeilla puhelimilla ei ole vielä mitattu.
-- Kyydissä ilmakuvat kuluttavat dataa arviolta 0,3–0,6 Mt kilometriä kohti, kun reittiä ei ole ajettu aiemmin.
+- Kyydissä ilmakuvat kuluttavat dataa noin 1 Mt kilometriä kohti, kun reittiä ei ole ajettu aiemmin.
 - Kapsin karttapalvelu on vapaaehtoisten ylläpitämä, joten ilmakuvat voivat olla välillä poissa.
 - Pitkissä tunneleissa sijainti voi puuttua, jolloin juna pysähtyy kartalla ja hyppää myöhemmin eteenpäin.
 - Talot ovat yksinkertaisia laatikoita, ja sillat ja tunnelit seuraavat maanpintaa.
