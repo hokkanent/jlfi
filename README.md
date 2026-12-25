@@ -4,7 +4,7 @@
 
 **Kokeile: https://hokkanent.github.io/raidelintu/**
 
-Nouse junan kyytiin: seuraa mitä tahansa Suomen junaa ulkoa, ohjaamosta tai ikkunapaikalta.
+Nouse junan kyytiin: seuraa mitä tahansa Suomen junaa ulkoa, ohjaamosta tai vaunusta.
 
 *Raidelintu is a live 3D map of trains in Finland. Pick a train and ride along from outside, in the cab or by the window, under the real sky and weather. Built with MapLibre GL JS, three.js and open data.*
 
@@ -25,10 +25,10 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 
 - **Ulkoa:** vetäminen kiertää kameraa junan ympäri, ja nipistys tai hiiren rulla muuttaa etäisyyttä.
 - **Ohjaamo:** näet radan kuljettajan paikalta. Omilla painikkeillaan toimivat tuulilasin pyyhkijät ja äänitorvi, joka soi niin kauan kuin painiketta pitää pohjassa. Sateella ja lumisateella lasiin kertyy pisaroita, jotka pyyhkijät pyyhkivät pois. Puhelimen äänetön tila voi mykistää torven.
-- **Ikkuna:** istut matkustajan paikalla ja katsot sivulle.
-- **Katseen kääntäminen.** Ohjaamossa ja ikkunassa katse kääntyy vetämällä. Puhelimella sen voi kytkeä seuraamaan myös laitteen kallistusta.
+- **Vaunu:** istut ikkunapaikalla ja katsot sivulle.
+- **Katseen kääntäminen.** Ohjaamossa ja vaunussa katse kääntyy vetämällä. Puhelimella sen voi kytkeä seuraamaan myös laitteen kallistusta.
 
-![Sama kyyti kolmesta näkymästä puhelimella: ulkoa, ohjaamosta pyyhkijät päällä ja ikkunasta](docs/puhelin.jpg)
+![Sama kyyti kolmesta näkymästä puhelimella: ulkoa, ohjaamosta pyyhkijät päällä ja vaunusta](docs/puhelin.jpg)
 
 **Taivas, sää ja maisema**
 
@@ -73,7 +73,7 @@ Sivu on pelkkiä staattisia tiedostoja. Omaa palvelinta, tietokantaa tai API-ava
 3. **Liike** lasketaan havaintojen väliin junan ilmoittamista nopeuksista niin, ettei juna peruuta. Näyttöviive säätyy sen mukaan, kuinka myöhässä havainnot saapuvat.
 4. **Aikataulut ja kokoonpanot** päivittyvät valitulle junalle 30 sekunnin ja muille 90 sekunnin välein.
 5. **Piirto.** MapLibre GL JS piirtää kartan, maaston ja talot. three.js piirtää samaan kuvaan junat, kiskot, ajolangat ja puut. Junamallit luodaan koodilla, joten mallitiedostoja ei ladata.
-6. **Ilmakuvat** tulevat näkyviin lähennettäessä. Tarkan kuvan alla on aina karkeampi kuva. Kyydissä tarkat kuvat haetaan vain radan vierestä, ennakkoon noin 15 sekunnin ajomatkalta ja ikkunanäkymässä vain ikkunan puolelta. Kauempana riittää karkeampi kuva. Haetut kuvat säilyvät laitteella noin kuukauden, noin 45 Mt, joten samaa rataa ei tarvitse hakea uudelleen. Jos kuvia ei saada, alta näkyy piirretty kartta.
+6. **Ilmakuvat** tulevat näkyviin lähennettäessä. Tarkan kuvan alla on aina karkeampi kuva. Kyydissä tarkat kuvat haetaan vain radan vierestä, ennakkoon noin 15 sekunnin ajomatkalta ja vaununäkymässä vain ikkunan puolelta. Kauempana riittää karkeampi kuva. Haetut kuvat säilyvät laitteella noin kuukauden, noin 45 Mt, joten samaa rataa ei tarvitse hakea uudelleen. Jos kuvia ei saada, alta näkyy piirretty kartta.
 7. **Taivas ja sää.** Auringon, kuun ja tähtien paikat lasketaan selaimessa. Säähavainnot haetaan 10 minuutin välein ja vain lähennettynä tai kyydissä. Haku koskee aina koko Suomea, joten se ei kerro, mitä aluetta katsot. Yksi haku vie noin 28 kt.
 8. **Äänitorvi** (26 kt) ladataan vasta, kun ohjaamo avataan.
 

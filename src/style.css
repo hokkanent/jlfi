@@ -79,3 +79,4 @@ body.riding .maplibregl-ctrl-bottom-left, body.sheet .maplibregl-ctrl-bottom-lef
 }
 @media (orientation:landscape) and (max-height:500px) and (min-width:560px) and (max-width:660px) { #ride .r1 .badge { display:none; } #ride .r1 { padding-left:12px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+@media (max-width:350px) and (orientation:portrait) { #ride .seg button { font-size:14px; } #ride .share { width:44px; } #ride .off { padding:0 8px; } }
