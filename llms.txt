@@ -34,6 +34,7 @@
 - Aerial photos: National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0
 - Weather observations: Finnish Meteorological Institute, CC BY 4.0
 - Stars: d3-celestial, BSD-3-Clause
+- Train horn sound: Garuda1982 on Freesound, CC BY 4.0, edited, https://freesound.org/people/Garuda1982/sounds/543432/
 - Base map and buildings: OpenStreetMap contributors, ODbL, via OpenFreeMap
 
 ## Source code
