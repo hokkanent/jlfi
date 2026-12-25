@@ -1,0 +1,39 @@
+# Raidelintu
+
+> Raidelintu is a free, browser-based live 3D map of trains in Finland. Users can follow any moving train and ride along from behind, in the cab or by the window. No account, no fees, open source (MIT). The interface is in Finnish. Raidelintu on ilmainen reaaliaikainen 3D-kartta Suomen junista.
+
+- URL: https://hokkanent.github.io/raidelintu/
+- Author: Teemu Hokkanen (https://teemuhokkanen.com)
+- First published: 2026-12-25
+- Status: experimental hobby project, not affiliated with Fintraffic, the Finnish Transport Infrastructure Agency or any train operator. Check timetables with the operator before travelling.
+
+## What it shows
+
+- Long-distance, commuter and freight trains and shunting work across Finland, whenever a position is available
+- For each train: route, stops, platforms, speed, delay and composition
+- For each station: departing trains
+- Aerial photos, terrain and 3D buildings. Lighting follows the real sun
+- Trains only: no buses, trams or metro
+
+## Accuracy
+
+- Positions are fetched every 5 seconds and shown about 6 to 25 seconds late so that movement stays smooth
+- Timetables and compositions update every 30 seconds
+- Real data: positions, speeds, timetables, delays, tracks, terrain, aerial photos
+- Illustrative: train model shapes and colours, tree positions, catenary mast positions, building facades
+
+## Links to views
+
+- A train: https://hokkanent.github.io/raidelintu/#juna=27 (train number)
+- A station: https://hokkanent.github.io/raidelintu/#asema=TPE (station code, here Tampere)
+
+## Data sources
+
+- Train positions, timetables, compositions: Fintraffic / Digitraffic, CC BY 4.0, https://www.digitraffic.fi/
+- Tracks, catenary, tunnels: Finnish Transport Infrastructure Agency (Väylävirasto), CC BY 4.0
+- Aerial photos: National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0
+- Base map and buildings: OpenStreetMap contributors, ODbL, via OpenFreeMap
+
+## Source code
+
+- [Repository and README](https://github.com/hokkanent/raidelintu): built with MapLibre GL JS and three.js
