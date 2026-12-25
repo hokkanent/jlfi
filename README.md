@@ -2,6 +2,10 @@
 
 **Kokeile: https://hokkanent.github.io/raidelintu/**
 
+Nouse junan kyytiin: seuraa mitä tahansa Suomen junaa takaa, ohjaamosta tai ikkunapaikalta.
+
+*Raidelintu is a live 3D map of trains in Finland. Pick a train and ride along from behind, in the cab or by the window. Built with MapLibre GL JS, three.js and open data.*
+
 > **Tämä on kokeellinen projekti.** Kartta voi muuttua, toimia väärin tai olla poissa käytöstä ilman ennakkoilmoitusta. Tarkista matkasi aikataulut aina junayhtiöltä.
 
 Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulotteisella kartalla. Voit katsoa koko maata kerralla, lähentää yhteen junaan ja nousta sen kyytiin. Nimi tulee siitä, että raiteita katsotaan lintuperspektiivistä. Esikuvana on Alankomaiden joukkoliikennekartta [OVNL](https://ovnl.matttimmermans.com).
@@ -74,6 +78,8 @@ Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä
 | `src/mapstyle.js` | Pohjakartan ulkoasu |
 | `src/env.js` | Värit ja valo auringon korkeudesta |
 | `src/photo.js` | Ilmakuvat ja niiden välimuisti |
+| `index.html` | Sivun runko, jakotiedot, rakenteinen data ja Tietoja-ikkuna |
+| `public/llms.txt`, `public/sitemap.xml` | Tiivistelmä kielimalleille ja sivukartta |
 | `src/ui.js`, `src/style.css` | Paneelit, haku ja asetukset |
 | `public/data/rails.bin` | Rataverkko, noin 8 400 raidekilometriä |
 

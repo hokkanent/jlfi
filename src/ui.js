@@ -61,7 +61,9 @@ export function createUI(app, act) {
     const chk = (k, l) => `<label class="chk">${l}<input type="checkbox" data-c="${k}" ${o[k] ? 'checked' : ''}></label>`;
     show('layers', 0, head('', 'Näkymä', 'Valo, junat ja ympäristö') + seg('light', 'Valo', [['nyt', 'Nyt'], ['aamu', 'Aamu'], ['paiva', 'Päivä'], ['ilta', 'Ilta'], ['yo', 'Yö']]) + seg('cat', 'Junat', [['kaikki', 'Kaikki'], ['kauko', 'Kauko'], ['lahi', 'Lähi']]) +
       `<fieldset>${chk('late', 'Vain yli 5 min myöhässä')}${chk('photo', 'Oikeat ilmakuvat')}${chk('terrain', 'Maaston muodot')}${chk('trees', 'Puut')}${chk('buildings', 'Rakennukset')}</fieldset>
+      <button class="lnk" data-about>Tietoja Raidelinnusta</button>
       <p class="src">Junat näkyvät noin ${Math.round((state.offset || 9000) / 1000)} sekunnin viiveellä, jotta liike pysyy tasaisena. Junatiedot: <a href="https://www.digitraffic.fi/" target="_blank" rel="noopener">Fintraffic / Digitraffic</a>, CC BY 4.0. Kartta: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © OpenMapTiles, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin</a> tekijät. Ilmakuvat: <a href="https://www.maanmittauslaitos.fi/" target="_blank" rel="noopener">Maanmittauslaitos</a>, CC BY 4.0, <a href="https://kartat.kapsi.fi/" target="_blank" rel="noopener">Kapsin</a> karttapalvelusta. Puut, junamallit ja vaunujen värit ovat kuvitusta. Rata: <a href="https://vayla.fi/" target="_blank" rel="noopener">Väylävirasto</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fi" target="_blank" rel="noopener">CC BY 4.0</a>, muokattu. <a href="https://github.com/hokkanent/raidelintu" target="_blank" rel="noopener">Lähdekoodi</a> ja <a href="licenses.txt" target="_blank">kirjastojen lisenssit</a>.</p>`);
+    sheet.querySelector('[data-about]').onclick = () => $('#about').showModal();
     sheet.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { o[b.parentNode.dataset.k] = b.dataset.v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); act.applyOptions(); count(); }));
     sheet.querySelectorAll('[data-c]').forEach(c => (c.onchange = () => { o[c.dataset.c] = c.checked; act.applyOptions(); count(); }));
   }
@@ -81,7 +83,8 @@ export function createUI(app, act) {
   }
   const count = () => { const n = [...state.trains.values()].filter(act.visible).length; $('#count').textContent = `${n} junaa liikkeellä`; const v = mode === 'train' && sheet.querySelector('[data-v]'); if (v) v.textContent = Math.round(arg.speed) + ' km/h'; };
   let tt; function toast(m) { const e = $('#toast'); e.textContent = m; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => (e.hidden = true), 4500); }
+  $('#aboutX').onclick = () => $('#about').close(); $('#about').onclick = e => { if (e.target.id === 'about') $('#about').close(); };
   $('#searchBtn').onclick = () => (mode === 'search' ? close() : search()); $('#layersBtn').onclick = () => (mode === 'layers' ? close() : layers());
-  addEventListener('keydown', e => { if (e.key === 'Escape') state.ride ? ride.querySelector('.off').click() : close(); if (e.key === '/' && e.target.tagName !== 'INPUT') { e.preventDefault(); search(); } });
+  addEventListener('keydown', e => { if ($('#about').open) return; if (e.key === 'Escape') state.ride ? ride.querySelector('.off').click() : close(); if (e.key === '/' && e.target.tagName !== 'INPUT') { e.preventDefault(); search(); } });
   return { train, station, close, count, toast, ride: rideUI, hud, refresh: () => { if (mode === 'train') train(arg); if (state.ride) ride.querySelector('.badge').outerHTML = badge(state.ride); }, offline: () => ($('#count').textContent = 'Junatiedot eivät vastaa, yritetään uudelleen') };
 }

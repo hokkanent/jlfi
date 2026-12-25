@@ -22,6 +22,12 @@ export const state = {
 };
 const opt = state.opt, save = () => localStorage.setItem('raidelintu', JSON.stringify(opt));
 
+// Ilman WebGL 2:ta karttaa ei voi piirtää: kerrotaan se, eikä jäädä odottamaan.
+if (!document.createElement('canvas').getContext('webgl2')) {
+  $('#count').textContent = 'Selaimesi ei tue 3D-karttaa'; $('#tools').hidden = $('#searchBtn').hidden = true;
+  $('#layersBtn').onclick = () => $('#about').showModal(); $('#layersBtn').setAttribute('aria-label', 'Tietoja'); $('#aboutX').onclick = () => $('#about').close(); $('#about').showModal();
+  throw new Error('WebGL 2 puuttuu');
+}
 let env = environment(new Date(), 61.5, 24.5);
 const map = new MapGL({
   container: 'map', style: mapStyle(env), center: [25.2, 62.6], zoom: innerWidth < 700 ? 5.2 : 5.9, minZoom: 4, maxZoom: 21, maxPitch: 85, attributionControl: false,
