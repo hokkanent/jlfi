@@ -1,12 +1,15 @@
 import { fetchBoard, destination, cleanName } from './data.js';
 import { trainHash, shareUrl } from './share.js';
 import { enterFull, isFull, leaveFull, nativeFull, standalone } from './full.js';
+import { hornDown, hornSupported, hornUp, primeHorn } from './horn.js';
 const $ = q => document.querySelector(q), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = t => new Date(t).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki' });
 const UNIT = { sm3end: 'Pendolino (Sm3)', sm6end: 'Sm6', sm5end: 'Flirt (Sm5)', sm7end: 'Flirt (Sm7)', sm4: 'Sm4', sm2: 'Sm1/Sm2', dm12: 'Kiskobussi (Dm12)', sr1: 'Sr1-veturi', sr2: 'Sr2-veturi', sr3: 'Sr3 Vectron', diesel: 'Dieselveturi' };
 
 const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3M7.8 7 12 2.8 16.2 7M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
 const TILT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(14 12 12)"/><path d="M4.5 7.5A9 9 0 0 0 3 14M19.5 16.5A9 9 0 0 0 21 10"/></svg>';
+const WIPERS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11.5a13.4 13.4 0 0 1 19 0L17 16.5a7 7 0 0 0-10 0zM12 20l3.5-10.5"/><circle cx="12" cy="20" r=".8"/></svg>';
+const HORN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5v5M2.5 12H7M7 10.3c4 0 6.5-1.3 8.5-4.3v12c-2-3-4.5-4.3-8.5-4.3zM19 9a5 5 0 0 1 0 6"/></svg>';
 const CHECK = '<svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19.5 7"/></svg>';
 const FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
 
@@ -81,12 +84,12 @@ export function createUI(app, act) {
   function weather() { const p = mode === 'layers' && sheet.querySelector('[data-w]'); if (p) { const s = act.weatherText(); p.textContent = s && 'Nyt ' + s; p.hidden = !s; } }
 
   // Vihje kerran käynnillä, kunnes kävijä on kerran kääntänyt kameraa.
-  let hinted = false, fullTip = false;
+  let hinted = false, fullTip = false, hornTip = false;
   const hint = () => { if (hinted || state.opt.turned || state.view !== 'chase') return; hinted = true; toast(`Voit liikuttaa näkymää ${matchMedia('(pointer: coarse)').matches ? 'sormella' : 'hiirellä'}.`); };
   // Vaakatilassa kyydin painikkeet häipyvät, kun ruutuun ei kosketa. Napautus tuo ne takaisin, katseen kääntäminen ei.
   let idleT; const wake = () => {
     document.body.classList.remove('idle'); clearTimeout(idleT);
-    if (state.ride && LOW.matches) idleT = setTimeout(() => state.ride && sheet.hidden && !document.querySelector('button:focus-visible') && document.body.classList.add('idle'), 5000);
+    if (state.ride && LOW.matches) idleT = setTimeout(() => state.ride && sheet.hidden && !document.querySelector('button:focus-visible, .horn.on') && document.body.classList.add('idle'), 5000);
   };
   // Kuunnellaan valmista napautusta: painallus ei saa osua painikkeeseen, joka tuli vasta näkyviin.
   let from = null; addEventListener('pointerdown', e => (from = [e.clientX, e.clientY]), true);
@@ -94,8 +97,8 @@ export function createUI(app, act) {
   const fullName = () => ride.querySelector('.full')?.setAttribute('aria-label', isFull() ? 'Poistu koko ruudun tilasta' : 'Koko ruutu');
   new MutationObserver(fullName).observe(document.body, { attributeFilter: ['class'] });
   function rideUI() {
-    wake(); const t = state.ride; ride.hidden = !t; if (!t) { ride.innerHTML = ''; leaveFull(); return; }
-    ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Ulkoa'], ['cab', 'Ohjaamo'], ['window', 'Ikkuna']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="ic share" aria-label="Jaa juna">${SHARE}</button><button class="off">Poistu</button></div><button class="ic full ${nativeFull ? '' : 'own'}">${FULL}</button>${act.tiltSupported() ? `<button class="ic tilt" aria-label="Käännä katsetta puhelinta kallistamalla" aria-pressed="${state.tilt}" ${state.view === 'chase' ? 'hidden' : ''}>${TILT}</button>` : ''}`;
+    hornUp(); wake(); const t = state.ride; ride.hidden = !t; if (!t) { ride.innerHTML = ''; leaveFull(); return; }
+    ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Ulkoa'], ['cab', 'Ohjaamo'], ['window', 'Ikkuna']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="ic share" aria-label="Jaa juna">${SHARE}</button><button class="off">Poistu</button></div><button class="ic full ${nativeFull ? '' : 'own'}">${FULL}</button>${act.tiltSupported() ? `<button class="ic tilt" aria-label="Käännä katsetta puhelinta kallistamalla" aria-pressed="${state.tilt}" ${state.view === 'chase' ? 'hidden' : ''}>${TILT}</button>` : ''}<div class="cab" ${state.view === 'cab' ? '' : 'hidden'}><button class="ic wipe" aria-label="Tuulilasin pyyhkijät" aria-pressed="${state.wipers}">${WIPERS}</button>${hornSupported() ? `<button class="ic horn" aria-label="Äänitorvi">${HORN}</button>` : ''}</div>`;
     const full = ride.querySelector('.full'); fullName();
     full.onclick = e => {
       if (isFull()) return leaveFull(); // napautus tuo samalla painikkeet
@@ -106,10 +109,24 @@ export function createUI(app, act) {
       const a = await act.toggleTilt(); tilt.setAttribute('aria-pressed', state.tilt);
       if (a === 'granted') toast('Kallista puhelinta, niin katse kääntyy.'); else if (a !== 'off') toast('Liiketunnistin ei ole käytössä. Sulje selain kokonaan ja avaa se uudelleen, niin lupaa voi pyytää uudestaan.');
     };
+    const cab = ride.querySelector('.cab'), wipe = cab.querySelector('.wipe'), horn = cab.querySelector('.horn');
+    wipe.onclick = () => wipe.setAttribute('aria-pressed', act.toggleWipers());
+    if (horn) bindHorn(horn);
     ride.querySelector('.share').onclick = e => share(t, e.currentTarget);
     ride.querySelector('.off').onclick = () => { act.stopRide(); train(t); };
-    ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; if (tilt) tilt.hidden = state.view === 'chase'; ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#toast').hidden = true; hint(); })); hudAt = 0; hud(); hint();
+    ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; if (tilt) tilt.hidden = state.view === 'chase'; hornUp(); cab.hidden = state.view !== 'cab'; if (!cab.hidden) primeHorn(); ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#toast').hidden = true; hint(); })); hudAt = 0; hud(); hint();
   }
+  /** Torvi soi niin kauan kuin painiketta pidetään pohjassa. Näppäimistöllä ja ruudunlukijalla tulee yksi töräys. */
+  function bindHorn(b) {
+    const up = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); hornUp(); wake(); };
+    b.onpointerdown = e => { if (e.button) return; b.setPointerCapture(e.pointerId); b.classList.add('on'); hornDown(); };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = up; b.oncontextmenu = e => e.preventDefault();
+    b.onclick = e => {
+      if (!e.detail) { hornDown(); setTimeout(hornUp, 700); }
+      if (!hornTip && /iPhone|iPad/.test(navigator.userAgent)) { hornTip = true; toast('Pidä pohjassa, niin torvi soi pidempään. Jos ääntä ei kuulu, ota puhelimen äänetön tila pois.', 6000); }
+    };
+  }
+  document.addEventListener('visibilitychange', () => document.hidden && hornUp());
   /** Puhelimen oma jakovalikko; jos sitä ei ole, linkki kopioidaan. */
   async function share(t, btn) {
     const url = shareUrl(t, new URL('.', location.origin + location.pathname).href);

@@ -16,6 +16,7 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 
 - **Seurata junia.** Kauko-, lähi- ja tavarajunat sekä vaihtotyöt näkyvät sitä mukaa kuin niistä saadaan sijainti. Vihreä on kaukojuna, violetti lähijuna ja harmaa muu juna. Keltainen reunus kertoo vähintään viiden minuutin myöhästymisestä.
 - **Nousta kyytiin.** Junaa voi seurata ulkoa, ohjaamosta tai ikkunapaikalta. Ulkoa katsottaessa vetäminen kiertää kameraa ja nipistys tai rulla muuttaa etäisyyttä. Ohjaamossa ja ikkunapaikalla vetäminen kääntää katsetta rajatusti, puhelimella halutessa myös laitteen kallistaminen, ja ikkunan reunat tulevat näkyviin.
+- **Käyttää ohjaamon pyyhkijöitä ja äänitorvea.** Sateella ja lumisateella tuulilasiin kertyy pisaroita, jotka pyyhkijät pyyhkivät pois. Torvi soi niin kauan kuin painiketta pitää pohjassa.
 - **Kääntää puhelimen vaakaan.** Painikkeet siirtyvät ruudun reunoille ja häipyvät hetken päästä; napautus tuo ne takaisin. Koko ruudun painike piilottaa myös junan tiedot ja pitää näytön päällä.
 - **Katsoa junan tiedot.** Reitti, pysähdykset, raiteet, nopeus, myöhästyminen ja kokoonpano.
 - **Katsoa aseman lähdöt.** Napauta asemaa tai hae se nimellä.
@@ -39,7 +40,7 @@ Näppäimistöllä `/` avaa haun ja `Esc` sulkee paneelin tai poistuu kyydistä.
 | Rataverkko, sähköistys ja maaston muodot | Talojen julkisivut (yksiväriset laatikot) |
 | Ilmakuvat | Valaistujen talojen valinta yöllä |
 | Auringon, kuun ja tähtien paikat, kuun vaihe | Kuun koko (noin nelinkertainen) |
-| Pilvisyys, sade ja sumu lähimmiltä sääasemilta | Pilvien muodot |
+| Pilvisyys, sade ja sumu lähimmiltä sääasemilta | Pilvien muodot, tuulilasin pisarat ja äänitorven ääni |
 
 Jos kokoonpanoa ei ole ilmoitettu, se arvioidaan junatyypistä ja junan tiedoissa lukee niin. Junat näkyvät tarkoituksella noin 6–25 sekuntia myöhässä, jotta liike pysyy tasaisena.
 
@@ -83,6 +84,8 @@ Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä
 | `src/scene.js` | 3D-kerros: junat, kiskot, ajolangat, puut ja valot |
 | `src/tilt.js` | Puhelimen kallistus katseen kääntönä |
 | `src/interior.js` | Ohjaamon ja ikkunan reunat |
+| `src/wipers.js` | Ohjaamon pyyhkijät ja tuulilasin pisarat |
+| `src/horn.js` | Äänitorvi, ääni lasketaan selaimessa |
 | `src/full.js` | Koko ruudun tila |
 | `src/spill.js` | Matkustamon ikkunoista maastoon lankeava valo |
 | `src/mapstyle.js` | Pohjakartan ulkoasu |

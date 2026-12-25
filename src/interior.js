@@ -1,5 +1,6 @@
 // Ohjaamon ja matkustamon ikkunan reunat. Piirretään kartan päälle omalla kameralla, joka vain kääntyy katseen mukana.
 import * as THREE from 'three';
+import { Wipers } from './wipers.js';
 
 // w, h: aukon koko (m), d: etäisyys silmästä, y: aukon keskikohta silmään nähden
 const VIEWS = {
@@ -27,7 +28,7 @@ export class Interior {
       const wall = panel(9, 6, rounded(THREE.Path, v.w + .05, v.h + .05, v.r + .02), .09, mat(v.wall), side);
       const seal = panel(v.w + .06, v.h + .06, rounded(THREE.Path, v.w, v.h, v.r), .03, mat(v.seal), mat(v.seal));
       wall.position.set(0, v.y, -v.d); seal.position.set(0, v.y, -v.d - .03); g.add(wall, seal);
-      if (k === 'cab') { const desk = new THREE.Mesh(new THREE.BoxGeometry(2.6, .05, .5), side); desk.position.set(0, v.y - v.h / 2 - .06, -v.d + .22); g.add(desk); }
+      if (k === 'cab') { const desk = new THREE.Mesh(new THREE.BoxGeometry(2.6, .05, .5), side); desk.position.set(0, v.y - v.h / 2 - .06, -v.d + .22); this.wipers = new Wipers(v, mat('#14181a')); g.add(desk, this.wipers.group); }
       g.visible = false; this.scene.add(g);
     }
   }
@@ -38,8 +39,8 @@ export class Interior {
     this.view = this.groups[view] ? view : null; for (const [k, g] of Object.entries(this.groups)) g.visible = k === view;
     if (this.view) this.camera.rotation.set(look.pitch * Math.PI / 180, -look.yaw * Math.PI / 180, 0);
   }
-  render(renderer, fov, aspect) {
-    if (!this.view) return;
+  render(renderer, fov, aspect, height) {
+    if (!this.view) return; if (this.view === 'cab') this.wipers.update(performance.now(), height / 2 / Math.tan(fov * Math.PI / 360));
     this.camera.fov = fov; this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
     renderer.clearDepth(); renderer.render(this.scene, this.camera);
   }

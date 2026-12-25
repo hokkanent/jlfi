@@ -22,7 +22,7 @@ const $ = q => document.querySelector(q);
 const phone = matchMedia('(pointer:coarse)').matches;
 const saved = JSON.parse(localStorage.getItem('raidelintu') || '{}');
 export const state = {
-  trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0, tilt: false,
+  trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0, tilt: false, wipers: false,
   opt: { light: 'nyt', trees: true, terrain: true, buildings: true, photo: true, sky: true, weather: true, cat: 'kaikki', late: false, ...saved },
 };
 const opt = state.opt, save = () => localStorage.setItem('raidelintu', JSON.stringify(opt));
@@ -64,7 +64,7 @@ function updateLight(force) {
   const now = performance.now(); if (!force && now - skyAt < 1000) return; skyAt = now; // kyydissä kamera liikkuu joka kuvassa
   const c = map.getCenter(), date = simDate(), fresh = stations && Date.now() - weatherOk < 60 * 60e3; weather = opt.weather && fresh && close() ? weatherAt(stations, c.lng, c.lat) : CLEAR;
   env = weathered(environment(date, c.lat, c.lng), weather); env.moon = opt.sky ? { ...moonAt(date, c.lat, c.lng), clear: 1 - .9 * weather.cloud } : null;
-  scene.sky.update(date, c.lat, c.lng, env, Math.max(weather.cloud, weather.fog), opt.sky); scene.precip.set(weather, env);
+  scene.sky.update(date, c.lat, c.lng, env, Math.max(weather.cloud, weather.fog), opt.sky); scene.precip.set(weather, env); scene.interior.wipers.setWeather(weather, env);
   const m = env.moon, k = [env.alt.toFixed(0), env.az / 6 | 0, m && env.lamp > .9 ? `${m.alt / 3 | 0} ${m.az / 6 | 0}` : '', weather.cloud.toFixed(1), weather.fog.toFixed(1)].join('|'); if (!force && k === envKey) return; envKey = k;
   applyEnvironment(map, env, opt.photo); scene.setEnvironment(env); map.triggerRepaint();
 }
@@ -148,6 +148,7 @@ const watchTilt = () => { const seat = state.ride && SEAT[state.view]; followTil
 async function toggleTilt() {
   const answer = state.tilt ? 'off' : await requestTilt(); state.tilt = opt.tilt = answer === 'granted'; save(); watchTilt(); return answer;
 }
+const toggleWipers = () => (scene.interior.wipers.on = state.wipers = !state.wipers);
 // Aiempi valinta palautetaan vain, jos lupa on yhä voimassa: ilman painallusta selain ei kysy mitään.
 if (opt.tilt && tiltSupported()) requestTilt().then(a => { if (a === 'granted') { state.tilt = true; watchTilt(); ui.ride(); } });
 function setLens(view) {
@@ -279,7 +280,7 @@ function frame(now) {
 let sT; const refreshScenery = f => { clearTimeout(sT); sT = setTimeout(() => { const c = state.ride?.p || map.getCenter().toArray(); scene.updateScenery(c[0], c[1], map.getZoom(), f); map.triggerRepaint(); }, 350); };
 
 // ---------- käyttöliittymä ----------
-const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars, toggleTilt, tiltSupported, weatherText });
+const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars, toggleTilt, tiltSupported, weatherText, toggleWipers });
 function pad() { const s = $('#sheet'); if (LOW.matches) return { left: s.offsetWidth, bottom: 0 }; return { left: 0, bottom: innerWidth < 760 && !s.hidden ? Math.min(s.offsetHeight, innerHeight * .62) : 0 }; }
 function flyToTrain(t) { const p = t.p || t.motion.at(t.motion.disp || 0); if (p) map.flyTo({ center: [p[0], p[1]], zoom: Math.max(14.8, map.getZoom()), pitch: 55, padding: pad(), duration: 1800 }); }
 function flyToStation(s) { map.flyTo({ center: [s.lon, s.lat], zoom: Math.max(14.6, Math.min(16.5, map.getZoom())), pitch: 55, padding: pad(), duration: 1800 }); }
