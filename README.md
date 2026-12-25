@@ -78,6 +78,7 @@ Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä
 | `src/models.js` | Junamallit, kokoonpanot ja puiden muodot |
 | `src/scene.js` | 3D-kerros: junat, kiskot, ajolangat, puut ja valot |
 | `src/interior.js` | Ohjaamon ja ikkunan reunat |
+| `src/spill.js` | Matkustamon ikkunoista maastoon lankeava valo |
 | `src/mapstyle.js` | Pohjakartan ulkoasu |
 | `src/env.js` | Värit ja valo auringon korkeudesta |
 | `src/photo.js` | Ilmakuvat ja niiden välimuisti |

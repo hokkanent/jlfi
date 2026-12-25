@@ -230,7 +230,7 @@ function frame(now) {
   for (const t of state.trains.values()) {
     const s = t.motion.step(T, dt); if (s === null) continue; t.p = t.motion.at(s); t.scale = scale;
     if (!visible(t) && t !== state.ride && t !== state.selected) continue; list.push(t);
-    if (near && dist(t.p[0], t.p[1], c.lng, c.lat) < reach) { setCars(t); solid.push({ id: t.id, path: t.motion, s, cars: t.cars, scale }); }
+    if (near && dist(t.p[0], t.p[1], c.lng, c.lat) < reach) { setCars(t); solid.push({ id: t.id, path: t.motion, s, cars: t.cars, scale, lit: t === state.ride }); }
   }
   const was = busy; scene.placeTrains(solid); busy = solid.length > 0 || !!state.ride;
   if (state.ride) { rideCamera(state.ride, dt); loadAhead(state.ride, now); ui.hud(); }
@@ -257,12 +257,12 @@ map.on('pitch', () => ($('#tilt').textContent = map.getPitch() > 20 ? '2D' : '3D
 $('#tilt').onclick = () => map.easeTo({ pitch: map.getPitch() > 20 ? 0 : 60 });
 $('#compass').onclick = () => map.easeTo({ bearing: 0 });
 $('#locate').onclick = () => navigator.geolocation?.getCurrentPosition(p => map.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 13.5, pitch: 50 }), () => ui.toast('Sijaintia ei saatu. Salli sijainti selaimen asetuksista.'), { timeout: 8000 });
-map.on('moveend', () => updateLight()); map.on('zoom', () => map.getSource('dem') && updateTerrain()); setInterval(updateLight, 30e3);
+map.on('moveend', () => { updateLight(); if (!state.ride) sharpen(follow(null)); }); map.on('zoom', () => map.getSource('dem') && updateTerrain()); setInterval(updateLight, 30e3);
 map.on('sourcedata', e => { if (e.isSourceLoaded && (e.sourceId === 'dem' || e.sourceId === 'omt') && e.tile && map.getZoom() > 15) refreshScenery(true); });
 map.on('pitchend', () => ui.count()); $('#tilt').textContent = '3D';
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); if (state.ride) wakeLock(); } });
 
-const styleReady = new Promise(r => map.once('load', r));
+const styleReady = new Promise(r => map.once('style.load', r));
 const railsReady = fetch(import.meta.env.BASE_URL + 'data/rails.bin').then(r => r.arrayBuffer()).then(b => { state.graph = scene.graph = new RailGraph(decodeRails(new Uint8Array(b))); });
 const down = () => { if (Date.now() - okAt > 20e3) ui.offline(); };
 styleReady.then(() => { map.addLayer(scene); applyOptions(); });

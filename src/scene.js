@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MercatorCoordinate } from 'maplibre-gl';
 import { carModel, setWindowLight, treeGeometries } from './models.js';
+import { WindowSpill } from './spill.js';
 import { Interior } from './interior.js';
 import { edgesNear } from './railgraph.js';
 import { dist } from './geo.js';
@@ -19,7 +20,7 @@ export class Scene3D {
   }
   onAdd(map, gl) {
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
-    this.renderer.autoClear = false;
+    this.renderer.autoClear = false; this.spill = new WindowSpill(this);
     this.initGlow(); this.initTrack(); this.initTrees();
   }
   setOrigin(lon, lat) {
@@ -59,13 +60,18 @@ export class Scene3D {
     this.beamGeo = b; this.beams = [];
   }
 
-  /** list: [{ path, s, cars:[[malli, käännetty]], scale }] */
+  /** list: [{ path, s, cars:[[malli, käännetty]], scale, lit }]; lit = ikkunoiden valo lankeaa maastoon */
   placeTrains(list) {
     let n = 0, g = 0, bm = 0; const ga = this.glow?.geometry.attributes; if (!ga) return;
     const light = (p, c, size) => { if (g >= 600) return; ga.position.setXYZ(g, ...p); ga.color.setXYZ(g, ...c); ga.size.setX(g, size); g++; };
     const up = new THREE.Vector3(0, 0, 1), F = new THREE.Vector3(), X = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
+    let lit = false;
     for (const t of list) {
       let s = t.s; const k = t.scale;
+      if (t.lit && this.lamp > .25) { // valaistut vaunut ensimmäisestä viimeiseen; veturit ja tavaravaunut eivät valaise
+        let q = t.s, head = null, tail = 0; for (const [type] of t.cars) { const m = carModel(type); if (m.spec.rows.length) { head ??= q; tail = q - m.len; } q -= m.len + GAP; }
+        if (head !== null) { this.spill.update(t.path, head - .8, tail + .8, this.lamp); lit = true; }
+      }
       for (let i = 0; i < t.cars.length && n < MAX_CARS; i++) {
         const [type, flip] = t.cars[i], m = carModel(type), L = m.len * k;
         const inset = L * .18, a = t.path.at(s - inset), b = t.path.at(s - L + inset);
@@ -89,6 +95,7 @@ export class Scene3D {
         }
       }
     }
+    if (!lit) this.spill.hide();
     for (let i = n; i < this.cars.length; i++) this.cars[i].visible = false;
     for (let i = bm; i < this.beams.length; i++) this.beams[i].visible = false;
     this.beamMat.uniforms.k.value = this.lamp; this.glow.geometry.setDrawRange(0, g); for (const a of Object.values(ga)) a.needsUpdate = true;
@@ -105,7 +112,7 @@ export class Scene3D {
     this.wire = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#30383b', transparent: true, opacity: .75 }));
     const pole = new THREE.CylinderGeometry(.11, .15, 7.6, 6); pole.rotateX(Math.PI / 2); pole.translate(0, 0, 3.8);
     const arm = new THREE.BoxGeometry(2.9, .08, .08); arm.translate(-1.45, 0, 6.3);
-    const mat = new THREE.MeshLambertMaterial({ color: '#7e888b' });
+    const mat = this.spill.tinted(new THREE.MeshLambertMaterial({ color: '#7e888b' }));
     this.poles = new THREE.InstancedMesh(pole, mat, 900); this.arms = new THREE.InstancedMesh(arm, mat, 900);
     for (const o of [this.track, this.rails, this.wire, this.poles, this.arms]) { o.frustumCulled = false; this.scenery.add(o); }
   }
@@ -149,7 +156,7 @@ export class Scene3D {
   }
 
   initTrees() {
-    const g = treeGeometries(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const g = treeGeometries(), mat = this.spill.tinted(new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.trees = Object.values(g).map(q => { const m = new THREE.InstancedMesh(q, mat, TREES); m.count = 0; m.frustumCulled = false; this.scenery.add(m); return m; });
     this.mask = document.createElement('canvas'); this.mask.width = this.mask.height = 512;
   }
@@ -189,7 +196,7 @@ export class Scene3D {
   updateScenery(lon, lat, zoom, force) {
     if (dist(lon, lat, this.o.lon, this.o.lat) > 4000) { this.setOrigin(lon, lat); force = true; }
     const on = zoom > 15; this.scenery.visible = on; if (!on || !this.trees) return;
-    if (force || !this.at || dist(lon, lat, ...this.at) > 220) { this.at = [lon, lat]; this.buildTrack(lon, lat); this.buildTrees(lon, lat); }
+    if (force || !this.at || dist(lon, lat, ...this.at) > 220) { this.at = [lon, lat]; if (force) this.spill.reset(); this.buildTrack(lon, lat); this.buildTrees(lon, lat); }
   }
 
   render(gl, args) {

@@ -51,7 +51,7 @@ function pump() {
 /** MapLibren protokolla photo://z/x/y. Ruutu, joka ehtii poistua näkymästä ennen haun alkua, jää hakematta. */
 export async function photoProtocol({ url }, abort) {
   const k = url.slice(8); if (near && k.startsWith(PHOTO_ZOOM + '/') && !near.has(k)) { blank.add(k); return { data: EMPTY.slice(0) }; }
-  const key = sized(k), j = job(key); j.users++; if (!key.endsWith('/512')) small.add(k);
+  const key = sized(k), j = job(key); j.users++; blank.delete(k); key.endsWith('/512') ? small.delete(k) : small.add(k);
   abort?.signal.addEventListener('abort', () => { if (--j.users <= 0 && j.state === 'odottaa' && jobs.get(key) === j) { jobs.delete(key); j.no(new DOMException('Peruttu', 'AbortError')); } }, { once: true });
   pump(); return { data: (await j.p).slice(0) }; // kopio, koska kartta ottaa puskurin omakseen
 }
@@ -72,11 +72,11 @@ const around = points => {
   return out;
 };
 /** Kyydissä: tarkat kuvat vain reitin known ympäriltä, ja niistä soon haetaan jo ennakkoon tärkein ensin.
- *  Palauttaa ruudut, jotka kartan pitää nyt hakea uudelleen. Ilman reittiä rajaus poistuu. */
+ *  Palauttaa ruudut, jotka kartan pitää hakea uudelleen, kun ne ovat näkyvissä. Ilman reittiä rajaus poistuu. */
 export function follow(known, soon = []) {
   near = known ? around(known) : null; if (!known) ahead = [];
   else { ahead = navigator.connection?.saveData ? [] : [...around(soon)].map(sized).filter(k => !jobs.has(k)); pump(); }
+  // Ruutu pysyy listalla, kunnes kartta on oikeasti hakenut sen: näkymän ulkopuolella olevia kartta ei päivitä.
   const again = near ? [...blank].filter(k => near.has(k)) : [...new Set([...blank, ...small])];
-  if (near) again.forEach(k => blank.delete(k)); else { blank.clear(); small.clear(); }
   return again.map(k => { const [z, x, y] = k.split('/').map(Number); return { z, x, y }; });
 }
