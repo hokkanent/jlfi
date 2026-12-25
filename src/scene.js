@@ -45,6 +45,7 @@ export class Scene3D {
     }
     else this.sun.position.set(Math.sin(az) * Math.cos(al), Math.cos(az) * Math.cos(al), Math.sin(al)); if (!moon) { this.sun.color.set(e.sun); this.sun.intensity = e.sunI; }
     this.hemi.position.set(0, 0, 1); this.hemi.color.set(e.hemiSky); this.hemi.groundColor.set(e.hemiGround); this.hemi.intensity = e.hemiI * (1 + .9 * e.lamp);
+    if (this.spill) { this.spill.snow.value = e.snow || 0; this.spill.snowTint.value.setScalar(1.2 - .98 * Math.max(0, (e.lamp - .3) / .7)); } // yöllä lumi ei saa hohtaa kuunvalossa
     this.lamp = e.lamp; setWindowLight(e.lamp); this.interior.setLamp(e.lamp);
   }
 
@@ -113,7 +114,7 @@ export class Scene3D {
     for (let i = 0; i < 900; i++) { const v = 80 + Math.random() * 60 | 0; x.fillStyle = `rgb(${v},${v - 4},${v - 10})`; x.fillRect(Math.random() * 128, Math.random() * 64, 2.5, 2.5); }
     for (const y of [6, 38]) { x.fillStyle = '#a19d94'; x.fillRect(22, y, 84, 15); x.fillStyle = '#5b574f'; x.fillRect(22, y + 15, 84, 2); }
     const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace;
-    this.track = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    this.track = new THREE.Mesh(new THREE.BufferGeometry(), this.spill.snowy(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
     this.rails = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ color: '#b9c2c6', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     this.wire = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#30383b', transparent: true, opacity: .75 }));
     const pole = new THREE.CylinderGeometry(.11, .15, 7.6, 6); pole.rotateX(Math.PI / 2); pole.translate(0, 0, 3.8);

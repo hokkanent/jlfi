@@ -20,7 +20,7 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 - **Kääntää puhelimen vaakaan.** Painikkeet siirtyvät ruudun reunoille ja häipyvät hetken päästä; napautus tuo ne takaisin. Koko ruudun painike piilottaa myös junan tiedot ja pitää näytön päällä.
 - **Katsoa junan tiedot.** Reitti, pysähdykset, raiteet, nopeus, myöhästyminen ja kokoonpano.
 - **Katsoa aseman lähdöt.** Napauta asemaa tai hae se nimellä.
-- **Nähdä oikea taivas ja sää.** Aurinko, kuu ja tähdet ovat taivaalla oikeilla paikoillaan, ja pilvet, sade, lumi ja sumu tulevat lähimmiltä sääasemilta. Kummankin saa asetuksista pois.
+- **Nähdä oikea taivas ja sää.** Aurinko, kuu ja tähdet ovat taivaalla oikeilla paikoillaan, ja pilvet, sade, sumu ja lumipeite tulevat lähimmiltä sääasemilta. Kummankin saa asetuksista pois.
 - **Vaihtaa näkymää.** Valo seuraa oikeaa aurinkoa, tai sen voi asettaa aamuksi, päiväksi, illaksi tai yöksi. Ilmakuvat, maaston muodot, puut ja rakennukset saa pois päältä.
 - **Jakaa linkin.** Osoite muuttuu valinnan mukaan, esimerkiksi `#juna=27` tai `#asema=TPE`.
 
@@ -40,7 +40,7 @@ Näppäimistöllä `/` avaa haun ja `Esc` sulkee paneelin tai poistuu kyydistä.
 | Rataverkko, sähköistys ja maaston muodot | Talojen julkisivut (yksiväriset laatikot) |
 | Ilmakuvat | Valaistujen talojen valinta yöllä |
 | Auringon, kuun ja tähtien paikat, kuun vaihe | Kuun koko (noin nelinkertainen) |
-| Pilvisyys, sade ja sumu lähimmiltä sääasemilta | Pilvien muodot, tuulilasin pisarat ja äänitorven ääni |
+| Pilvisyys, sade, sumu ja lumen syvyys lähimmiltä sääasemilta | Pilvien muodot, tuulilasin pisarat ja äänitorven ääni |
 
 Jos kokoonpanoa ei ole ilmoitettu, se arvioidaan junatyypistä ja junan tiedoissa lukee niin. Junat näkyvät tarkoituksella noin 6–25 sekuntia myöhässä, jotta liike pysyy tasaisena.
 

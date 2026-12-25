@@ -8,7 +8,7 @@ const WARM = new THREE.Color('#ffd09a');
 export class WindowSpill {
   constructor(scene3d) {
     this.s3 = scene3d; this.rows = new Map(); this.key = '';
-    this.tint = { pts: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, k: { value: 0 }, warm: { value: WARM } };
+    this.tint = { pts: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, k: { value: 0 }, warm: { value: WARM } }; this.snow = { value: 0 }; this.snowTint = { value: new THREE.Color(.8, .8, .8) }; // lumen peittävyys 0–1 ja sävy
     const g = this.geometry = new THREE.BufferGeometry(), n = MAX * OUT.length * 2;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('at', new THREE.BufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage)); // matka radalla, etäisyys keskilinjasta
@@ -54,12 +54,18 @@ export class WindowSpill {
     return [1, -1].flatMap(side => OUT.map(o => { const X = x + nx * o * side, Y = y + ny * o * side, q = s3.unlocal(X, Y); return [X, Y, s3.ground(q[0], q[1]) + .2, o]; }));
   }
 
+  /** Ratapenkka lumen alla: sepeli peittyy lähes kokonaan, pölkyt jäävät kuultamaan. */
+  snowy(mat) {
+    mat.onBeforeCompile = sh => { sh.uniforms.snow = this.snow; sh.uniforms.snowTint = this.snowTint; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float snow; uniform vec3 snowTint;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, snowTint, snow * .72);'); };
+    return mat;
+  }
   /** Lisää materiaaliin lämmin kajo junan suunnasta. */
   tinted(mat) {
     mat.onBeforeCompile = sh => {
-      sh.uniforms.spillPts = this.tint.pts; sh.uniforms.spillK = this.tint.k; sh.uniforms.spillWarm = this.tint.warm;
+      sh.uniforms.spillPts = this.tint.pts; sh.uniforms.spillK = this.tint.k; sh.uniforms.spillWarm = this.tint.warm; sh.uniforms.snow = this.snow; sh.uniforms.snowTint = this.snowTint;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        uniform vec3 spillPts[4]; uniform float spillK; varying float vSpill;`).replace('#include <project_vertex>', `#include <project_vertex>
+        uniform vec3 spillPts[4]; uniform float spillK, snow; varying float vSpill, vSnow;`).replace('#include <project_vertex>', `#include <project_vertex>
+        vSnow = snow * .9 * smoothstep(.05, .85, normalize(mat3(instanceMatrix) * objectNormal).z); // lumi kertyy ylöspäin osoittaville pinnoille
         vSpill = 0.;
         if (spillK > 0.) {
           vec3 w = (instanceMatrix * vec4(transformed, 1.)).xyz, near = spillPts[0]; float best = 1e9;
@@ -67,7 +73,8 @@ export class WindowSpill {
           float up = w.z - near.z - 2.; vec3 n = normalize(mat3(instanceMatrix) * objectNormal), to = normalize(near + vec3(0., 0., 2.) - w);
           vSpill = spillK * (.35 + .65 * max(dot(n, to), 0.)) / (1. + best * best / 45. + up * up / 30.) * smoothstep(34., 14., best);
         }`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 spillWarm; varying float vSpill;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 spillWarm, snowTint; varying float vSpill, vSnow;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, snowTint, vSnow);')
         .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * spillWarm * vSpill * 2.6;\n#include <opaque_fragment>');
     };
     return mat;

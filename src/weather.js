@@ -2,9 +2,9 @@
 // joten palvelu ei näe, mitä aluetta katsotaan, ja yksi haku riittää 10 minuutiksi.
 import { clamp, dist } from './geo.js';
 const API = 'https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature&storedquery_id=fmi::observations::weather::multipointcoverage&bbox=19,59,32,71&timestep=10';
-const PARAMS = ['t2m', 'n_man', 'wawa', 'vis', 'ri_10min', 'ws_10min', 'wd_10min'];
+const PARAMS = ['t2m', 'n_man', 'wawa', 'vis', 'ri_10min', 'ws_10min', 'wd_10min', 'snow_aws'];
 const STEP = 6e5, REACH = 150e3; // m; kauempana olevaa asemaa ei käytetä
-export const CLEAR = { cloud: 0, rain: 0, snow: 0, fog: 0, temp: null, wind: [0, 0], known: false };
+export const CLEAR = { cloud: 0, rain: 0, snow: 0, fog: 0, depth: 0, temp: null, wind: [0, 0], known: false };
 
 const utc = t => new Date(t).toISOString().slice(0, 19) + 'Z';
 export async function fetchWeather(now = Date.now()) {
@@ -43,11 +43,13 @@ export function weatherAt(stations, lon, lat) {
   if (!rain && !snow && (seen.any || mm > .05 && (code === undefined || mm > .3))) { const k = seen.any || clamp(.25 + Math.sqrt(mm) * .3, 0, 1), cold = clamp((1.6 - (temp ?? 5)) / 1.2, 0, 1); rain = k * (1 - cold); snow = k * cold; }
   const wx = pick(s => (s.ws_10min === undefined || s.wd_10min === undefined ? undefined : -Math.sin(s.wd_10min * Math.PI / 180) * s.ws_10min)), wy = pick(s => (s.ws_10min === undefined || s.wd_10min === undefined ? undefined : -Math.cos(s.wd_10min * Math.PI / 180) * s.ws_10min));
   const fog = vis === null ? 0 : clamp(Math.log(5000 / Math.max(vis, 100)) / Math.log(5000 / 300), 0, 1), wet = rain || snow;
-  return { cloud: Math.max(cloud ?? 0, wet ? .85 : 0), rain, snow, fog, vis: vis ?? 5e4, temp, wind: [wx || 0, wy || 0], known: temp !== null || cloud !== null };
+  return { cloud: Math.max(cloud ?? 0, wet ? .85 : 0), rain, snow, fog, vis: vis ?? 5e4, depth: Math.max(0, pick(s => (s.snow_aws === undefined ? undefined : Math.max(0, s.snow_aws))) ?? 0), temp, wind: [wx || 0, wy || 0], known: temp !== null || cloud !== null };
 }
+/** Lumensyvyys (cm) -> peittävyys 0–1: ohut lumi jättää maan osin näkyviin. */
+export const snowCover = cm => { const t = clamp((cm - .5) / 9, 0, 1); return Math.sqrt(t); };
 /** Lyhyt kuvaus asetuksiin, esimerkiksi "pilvistä, lumisadetta, −3 °C". */
 export function describe(w) {
   if (!w?.known) return ''; const out = [w.cloud > .85 ? 'pilvistä' : w.cloud > .4 ? 'puolipilvistä' : 'selkeää'];
   if (w.fog > .6) out.push('sumua'); if (w.rain && w.snow) out.push('räntäsadetta'); else if (w.snow) out.push('lumisadetta'); else if (w.rain) out.push('vesisadetta');
-  if (w.temp !== null) out.push(`${String(Math.round(w.temp)).replace('-', '−')} °C`); return out.join(', ');
+  if (w.temp !== null) out.push(`${String(Math.round(w.temp)).replace('-', '−')} °C`); if (w.depth >= 1) out.push(`lunta ${Math.round(w.depth)} cm`); return out.join(', ');
 }
