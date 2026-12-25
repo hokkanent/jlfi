@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MercatorCoordinate } from 'maplibre-gl';
 import { carModel, setWindowLight, treeGeometries } from './models.js';
+import { Interior } from './interior.js';
 import { edgesNear } from './railgraph.js';
 import { dist } from './geo.js';
 
@@ -14,7 +15,7 @@ export class Scene3D {
     this.sun = new THREE.DirectionalLight(); this.hemi = new THREE.HemisphereLight(); this.scene.add(this.sun, this.sun.target, this.hemi);
     this.cars = []; this.matrix = null; this.showTrees = true; this.graph = null; this.lamp = 0;
     this.setOrigin(25, 61);
-    this.scenery = new THREE.Group(); this.scene.add(this.scenery);
+    this.scenery = new THREE.Group(); this.scene.add(this.scenery); this.interior = new Interior();
   }
   onAdd(map, gl) {
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
@@ -37,7 +38,7 @@ export class Scene3D {
     const moon = e.lamp > .9; if (moon) { this.sun.position.set(-.5, -.4, .75); this.sun.color.set('#9db8ee'); this.sun.intensity = 1.1; }
     else this.sun.position.set(Math.sin(az) * Math.cos(al), Math.cos(az) * Math.cos(al), Math.sin(al)); if (!moon) { this.sun.color.set(e.sun); this.sun.intensity = e.sunI; }
     this.hemi.position.set(0, 0, 1); this.hemi.color.set(e.hemiSky); this.hemi.groundColor.set(e.hemiGround); this.hemi.intensity = e.hemiI * (1 + .9 * e.lamp);
-    this.lamp = e.lamp; setWindowLight(e.lamp);
+    this.lamp = e.lamp; setWindowLight(e.lamp); this.interior.setLamp(e.lamp);
   }
 
   initGlow() {
@@ -199,6 +200,7 @@ export class Scene3D {
     const ppm = 512 * 2 ** z / (40075016.7 * Math.cos(lat * Math.PI / 180));
     this.glow.material.uniforms.px.value = ppm * (h / 2) / Math.tan(args.fov / 2);
     this.renderer.resetState(); this.renderer.render(this.scene, this.camera);
+    const c = this.map.getCanvas(); this.interior.render(this.renderer, this.map.getVerticalFieldOfView(), c.width / c.height);
   }
   /** Projisoi näytölle: [x, y, w] tai null, jos kameran takana. */
   project(lon, lat, z, W, H) {

@@ -15,7 +15,7 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 ## Mitä kartalla voi tehdä
 
 - **Seurata junia.** Kauko-, lähi- ja tavarajunat sekä vaihtotyöt näkyvät sitä mukaa kuin niistä saadaan sijainti. Vihreä on kaukojuna, violetti lähijuna ja harmaa muu juna. Keltainen reunus kertoo vähintään viiden minuutin myöhästymisestä.
-- **Nousta kyytiin.** Junaa voi seurata takaa, ohjaamosta tai ikkunapaikalta. Takaa katsottaessa vetäminen kiertää kameraa ja nipistys tai rulla muuttaa etäisyyttä.
+- **Nousta kyytiin.** Junaa voi seurata takaa, ohjaamosta tai ikkunapaikalta. Takaa katsottaessa vetäminen kiertää kameraa ja nipistys tai rulla muuttaa etäisyyttä. Ohjaamossa ja ikkunapaikalla vetäminen kääntää katsetta rajatusti, ja ikkunan reunat tulevat näkyviin.
 - **Katsoa junan tiedot.** Reitti, pysähdykset, raiteet, nopeus, myöhästyminen ja kokoonpano.
 - **Katsoa aseman lähdöt.** Napauta asemaa tai hae se nimellä.
 - **Vaihtaa näkymää.** Valo seuraa oikeaa aurinkoa, tai sen voi asettaa aamuksi, päiväksi, illaksi tai yöksi. Ilmakuvat, maaston muodot, puut ja rakennukset saa pois päältä.
@@ -48,7 +48,7 @@ Sivu on pelkkiä staattisia tiedostoja. Omaa palvelinta, tietokantaa tai API-ava
 3. **Liike** lasketaan havaintojen väliin junan ilmoittamista nopeuksista niin, ettei juna peruuta. Näyttöviive säätyy sen mukaan, kuinka myöhässä havainnot saapuvat.
 4. **Aikataulut ja kokoonpanot** päivittyvät 30 sekunnin välein.
 5. **Piirto.** MapLibre GL JS piirtää kartan, maaston ja talot. three.js piirtää samaan kuvaan junat, kiskot, ajolangat ja puut. Junamallit luodaan koodilla, joten mallitiedostoja ei ladata.
-6. **Ilmakuvat** tulevat näkyviin lähennettäessä. Tarkan kuvan alla on aina karkeampi kuva. Kyydissä tarkat kuvat haetaan ennakkoon noin 15 sekunnin ajomatkalta, ikkunanäkymässä vain ikkunan puolelta. Haetut kuvat säilyvät laitteella enintään kuukauden, noin 45 Mt, joten samaa rataa ei tarvitse hakea uudelleen. Jos kuvia ei saada, alta näkyy piirretty kartta.
+6. **Ilmakuvat** tulevat näkyviin lähennettäessä. Tarkan kuvan alla on aina karkeampi kuva. Kyydissä tarkat kuvat haetaan ennakkoon noin 15 sekunnin ajomatkalta, ikkunanäkymässä vain ikkunan puolelta. Haetut kuvat säilyvät laitteella noin kuukauden, noin 45 Mt, joten samaa rataa ei tarvitse hakea uudelleen. Jos kuvia ei saada, alta näkyy piirretty kartta.
 
 ![Helsingin asema yöllä](docs/helsinki-yo.jpg)
 
@@ -77,6 +77,7 @@ Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä
 | `src/railgraph.js`, `src/railcodec.js` | Rataverkko, reitinhaku ja tiivis tiedostomuoto |
 | `src/models.js` | Junamallit, kokoonpanot ja puiden muodot |
 | `src/scene.js` | 3D-kerros: junat, kiskot, ajolangat, puut ja valot |
+| `src/interior.js` | Ohjaamon ja ikkunan reunat |
 | `src/mapstyle.js` | Pohjakartan ulkoasu |
 | `src/env.js` | Värit ja valo auringon korkeudesta |
 | `src/photo.js` | Ilmakuvat ja niiden välimuisti |

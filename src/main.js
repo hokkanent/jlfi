@@ -29,9 +29,10 @@ if (!document.createElement('canvas').getContext('webgl2')) {
   $('#layersBtn').onclick = () => $('#about').showModal(); $('#layersBtn').setAttribute('aria-label', 'Tietoja'); $('#aboutX').onclick = () => $('#about').close(); $('#about').showModal();
   throw new Error('WebGL 2 puuttuu');
 }
+const MAX_PITCH = 85, FOV = 36.87; // kartan omat oletukset
 let env = environment(new Date(), 61.5, 24.5);
 const map = new MapGL({
-  container: 'map', style: mapStyle(env), center: [25.2, 62.6], zoom: innerWidth < 700 ? 5.2 : 5.9, minZoom: 4, maxZoom: 21, maxPitch: 85, attributionControl: false,
+  container: 'map', style: mapStyle(env), center: [25.2, 62.6], zoom: innerWidth < 700 ? 5.2 : 5.9, minZoom: 4, maxZoom: 21, maxPitch: MAX_PITCH, attributionControl: false,
   pixelRatio: Math.min(devicePixelRatio, 2), canvasContextAttributes: { antialias: true }, fadeDuration: 150, maxBounds: [[5, 55], [46, 73]], hash: false,
 });
 map.addControl(new AttributionControl({ compact: true, customAttribution: 'Junat: <a href="https://www.digitraffic.fi/" target="_blank" rel="noopener">Fintraffic / Digitraffic</a> CC BY 4.0' }), 'bottom-left');
@@ -98,14 +99,23 @@ const every = (fn, ms, onErr) => { const run = async () => { if (!document.hidde
 
 // ---------- kamera ----------
 const orbit = { yaw: 24, pitch: 70, d: 120 }; let camBrg = null;
+// Paikaltaan katsottavat näkymät: katseen lepoasento (junan kulkusuunnasta, pystysuora = 90), kuvakulma pysty- ja vaakaruudulla, kääntövara.
+const SEAT = { cab: { yaw: 0, pitch: 84, fov: [50, 42], turn: 28 }, window: { yaw: 78, pitch: 86, fov: [62, 46], turn: 26 } }, TILT = 9;
+const look = { yaw: 0, pitch: 0 }; let lens = null;
+function setLens(view) {
+  if (lens === view) return; lens = view; look.yaw = look.pitch = 0;
+  if (!SEAT[view]) { map.setVerticalFieldOfView(FOV); scene.interior.set(null); }
+}
 export function startRide(t) {
   state.ride = t; state.selected = t; state.view = 'chase'; Object.assign(orbit, { yaw: 24, pitch: 70, d: innerWidth < 700 ? 135 : 105 }); camBrg = null;
+  // Junakortin jättämä reunus nostaisi horisontin ruudun yläreunaan.
+  map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }); map.setMaxPitch(110);
   map.setCenterClampedToGround(false); document.body.classList.add('riding'); location.replace(trainHash(t)); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].disable();
   ui.ride(); wakeLock();
 }
 export function stopRide() {
-  if (!state.ride) return; const t = state.ride; state.ride = null; document.body.classList.remove('riding'); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].enable();
-  ui.ride(); lock?.release?.(); lock = null; const p = t.motion.at(t.motion.disp ?? 0); if (p) map.easeTo({ center: [p[0], p[1]], zoom: 16, pitch: 60, elevation: scene.ground(p[0], p[1]), duration: 900 }); map.once('moveend', () => state.ride || map.setCenterClampedToGround(true));
+  if (!state.ride) return; const t = state.ride; state.ride = null; setLens('chase'); map.setMaxPitch(MAX_PITCH); document.body.classList.remove('riding'); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].enable();
+  ui.ride(); lock?.release?.(); lock = null; const p = t.motion.at(t.motion.disp ?? 0); if (p) map.easeTo({ center: [p[0], p[1]], zoom: 16, pitch: 60, elevation: scene.ground(p[0], p[1]), padding: pad(), duration: 900 }); map.once('moveend', () => state.ride || map.setCenterClampedToGround(true));
 }
 let lock = null; const wakeLock = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* ei tuettu */ } };
 const offset = (lon, lat, brg, d) => { const a = brg * Math.PI / 180, q = scene.local(lon, lat); return scene.unlocal(q[0] + Math.sin(a) * d, q[1] + Math.cos(a) * d); };
@@ -114,8 +124,13 @@ function rideCamera(t, dt) {
   const p = m.at(s), a = m.at(s + 25), b = m.at(s - 45), brg = m.path.length > 1 ? Math.atan2((a[0] - b[0]) * Math.cos(p[1] * Math.PI / 180), a[1] - b[1]) * 180 / Math.PI : p[2];
   camBrg = camBrg === null ? brg : camBrg + angleDiff(camBrg, brg) * (1 - Math.exp(-dt * 2.2));
   const gz = scene.ground(p[0], p[1]); t.z = t.z ? t.z + (gz - t.z) * Math.min(1, dt * 2) : gz; let c;
-  if (state.view === 'cab') { const q = m.at(s + 1.5); c = [q, t.z + 3.1, camBrg, 83]; }
-  else if (state.view === 'window') { const q = m.at(s - Math.min(t.length * .4, 60)), o = offset(q[0], q[1], q[2] + 90, 2.1); c = [o, t.z + 2.9, q[2] + 68, 82]; }
+  setLens(state.view); const seat = SEAT[state.view];
+  if (seat) {
+    map.setVerticalFieldOfView(seat.fov[innerWidth > innerHeight ? 1 : 0]); scene.interior.set(state.view, look);
+    const pitch = seat.pitch + look.pitch;
+    if (state.view === 'cab') { const q = m.at(s + 1.5); c = [q, t.z + 3.1, camBrg + look.yaw, pitch]; }
+    else { const q = m.at(s - Math.min(t.length * .4, 60)), o = offset(q[0], q[1], q[2] + 90, 2.1); c = [o, t.z + 2.9, q[2] + seat.yaw + look.yaw, pitch]; }
+  }
   else {
     const mid = m.at(s - Math.min(t.length * .3, 22)), yaw = camBrg + orbit.yaw, r = orbit.pitch * Math.PI / 180, o = offset(mid[0], mid[1], yaw + 180, Math.sin(r) * orbit.d);
     c = [o, Math.max(t.z + 3 + Math.cos(r) * orbit.d, scene.ground(o[0], o[1]) + 2.5), yaw, orbit.pitch];
@@ -131,11 +146,15 @@ function rideCamera(t, dt) {
   addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p || !state.ride) return;
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (state.view !== 'chase') return;
+    const seat = SEAT[state.view];
+    if (seat) { // maisema seuraa sormea
+      if (pts.size > 1) return; const k = map.getVerticalFieldOfView() / innerHeight;
+      look.yaw = clamp(look.yaw - dx * k * 1.3, -seat.turn, seat.turn); look.pitch = clamp(look.pitch + dy * k, -TILT, TILT); return;
+    }
     if (pts.size === 1) { orbit.yaw = (orbit.yaw + dx * .35) % 360; orbit.pitch = clamp(orbit.pitch - dy * .2, 15, 84); }
     else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) orbit.d = clamp(orbit.d * pinch / d, 18, 700); pinch = d; }
   });
-  el.addEventListener('wheel', e => { if (state.ride) { e.preventDefault(); orbit.d = clamp(orbit.d * Math.exp(e.deltaY * .0012), 18, 700); } }, { passive: false });
+  el.addEventListener('wheel', e => { if (state.ride) { e.preventDefault(); if (state.view === 'chase') orbit.d = clamp(orbit.d * Math.exp(e.deltaY * .0012), 18, 700); } }, { passive: false });
 }
 
 // ---------- piirto ----------
