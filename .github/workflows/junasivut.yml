@@ -11,17 +11,18 @@ jobs:
   paivita:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: { ref: gh-pages, path: sivu }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: node scripts/train-pages.mjs sivu
+      # Repo käyttää SHA-256-tiivisteitä, joita actions/checkout ei osaa hakea.
+      - name: Hae koodi ja julkaistu sivu
+        run: |
+          gh auth setup-git
+          git clone -q --depth 1 --branch main "https://github.com/$GITHUB_REPOSITORY" koodi
+          git clone -q --depth 1 --branch gh-pages "https://github.com/$GITHUB_REPOSITORY" sivu
+      - run: node koodi/scripts/train-pages.mjs sivu
       - name: Vie muuttuneet sivut
         working-directory: sivu
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           git add juna 404.html
           git diff --cached --quiet && exit 0
