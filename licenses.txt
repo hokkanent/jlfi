@@ -1,4 +1,4 @@
-JLFI:n käyttämien kirjastojen ja fonttien lisenssit
+Raidelinnun käyttämien kirjastojen ja fonttien lisenssit
 
 ==============================================================================
 @fontsource/barlow 6.0.0 (OFL-1.1)
