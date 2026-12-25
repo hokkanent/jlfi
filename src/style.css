@@ -1,4 +1,4 @@
-:root { --ink:#10201c; --ink2:#1a2f29; --line:#2e4840; --txt:#f1f5f0; --dim:#a9bab2; --vr:#00a651; --vrt:#4fd48b; --hsl:#a566c4; --late:#ffb14a; --bad:#ff7a66; --sb:env(safe-area-inset-bottom,0px); --st:env(safe-area-inset-top,0px); }
+:root { --ink:#10201c; --ink2:#1a2f29; --line:#2e4840; --txt:#f1f5f0; --dim:#a9bab2; --vr:#00a651; --vrt:#4fd48b; --hsl:#a566c4; --late:#ffb14a; --bad:#ff7a66; --sb:env(safe-area-inset-bottom,0px); --st:env(safe-area-inset-top,0px); --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px); }
 * { box-sizing:border-box; margin:0; }
 html,body { height:100%; overflow:hidden; background:var(--ink); color:var(--txt); font:500 16px/1.35 Barlow,system-ui,sans-serif; -webkit-text-size-adjust:100%; overscroll-behavior:none; }
 [hidden] { display:none !important; }
@@ -53,4 +53,28 @@ fieldset { border:0; padding:0; margin:0 0 18px; } legend { font-size:14px; colo
 .maplibregl-ctrl-attrib { font:12px Barlow,sans-serif !important; } .maplibregl-ctrl-attrib.maplibregl-compact { background:var(--ink); color:var(--dim); } .maplibregl-ctrl-attrib a { color:var(--dim) !important; } .maplibregl-ctrl-attrib-button { filter:invert(1); background-color:transparent !important; } body.riding #tools, body.riding #searchBtn { display:none; }
 body.riding .maplibregl-ctrl-bottom-left, body.sheet .maplibregl-ctrl-bottom-left { visibility:hidden; }
 @media (min-width:760px) { #sheet { left:12px; right:auto; top:calc(68px + var(--st)); bottom:auto; width:380px; max-height:calc(100dvh - 90px); border-radius:16px; padding-bottom:18px; } #ride { left:50%; right:auto; width:460px; transform:translateX(-50%); } body.sheet .maplibregl-ctrl-bottom-left { visibility:visible; } }
+#ride .full { display:none; position:absolute; right:0; bottom:calc(100% + 8px); background:rgb(16 32 28 / .5); color:var(--dim); } #ride .full .out, body.full #ride .full .in { display:none; } body.full #ride .full .out { display:inline; }
+@media (orientation:landscape) { #ride .full:not(.own) { display:grid; } #ride .full:not(.own) + .tilt { right:52px; } }
+/* Puhelin vaakatilassa: painikkeet ruudun reunoilla, kortit vasemmassa sivupaneelissa. Sama ehto on ui.js:ssä (LOW). */
+@media (orientation:landscape) and (max-height:500px) and (min-width:560px) {
+  :root { --l:max(12px,var(--sl)); --r:max(12px,var(--sr)); --b:max(10px,var(--sb)); }
+  #top { left:var(--l); right:var(--r); top:8px; } #tools { right:var(--r); top:60px; }
+  body.riding .brand, body.sheet .brand { visibility:hidden; } body.riding #top { right:calc(var(--r) + 144px); }
+  #ride { inset:0; width:auto; transform:none; background:none; border-radius:0; padding:0; pointer-events:none; }
+  #ride .r1 { position:absolute; left:var(--l); top:8px; height:44px; max-width:calc(100% - var(--l) - var(--r) - 204px); gap:10px; padding:0 12px 0 7px; border-radius:10px; background:var(--ink); }
+  #ride .nxt { display:flex; align-items:baseline; gap:8px; flex:0 1 auto; } #ride .nxt b { font-size:17px; flex:none; } #ride .nxt span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #ride .spd { flex:none; font-size:22px; line-height:28px; white-space:nowrap; padding-left:12px; border-left:1px solid var(--line); }
+  #ride .r2 { position:absolute; inset:0; margin:0; } #ride .r2 > *, #ride .tilt, #ride .full { position:absolute; pointer-events:auto; }
+  #ride .seg { left:var(--l); bottom:var(--b); background:var(--ink); } #ride .seg button { flex:none; min-height:44px; padding:0 14px; }
+  #ride .share { right:calc(var(--r) + 84px); top:8px; width:52px; height:44px; background:var(--ink); } #ride .off { right:var(--r); top:8px; width:76px; min-height:44px; padding:0; background:var(--ink); }
+  #ride .full, #ride .full.own { display:grid; right:var(--r); bottom:var(--b); } #ride .full.full + .tilt.tilt { right:calc(var(--r) + 52px); bottom:var(--b); }
+  #sheet { left:0; right:auto; top:0; bottom:0; width:calc(308px + var(--sl)); max-height:none; border-radius:0; padding:12px 16px max(12px,var(--sb)) calc(16px + var(--sl)); display:flex; flex-direction:column; } #sheet > * { flex:none; }
+  .head { top:-12px; margin:-12px -16px 0; padding:12px 16px 8px; } .head h2 { font-size:19px; } .head p { font-size:14px; margin-top:0; }
+  .facts { gap:16px; margin:2px 0 10px; } .facts dd { font-size:17px; } fieldset { margin-bottom:12px; } legend { margin-bottom:5px; } td { padding-block:7px; }
+  .go { order:1; position:sticky; bottom:0; min-height:46px; margin:10px 0 0; box-shadow:0 22px 0 10px var(--ink); }
+  body.sheet #ride :is(.r1,.seg) { display:none; } .maplibregl-ctrl-bottom-left { left:var(--sl); } body.sheet .maplibregl-ctrl-bottom-left { visibility:hidden; }
+  /* Kun ruutuun ei kosketa, vain junan tietorivi jää. Koko ruudun tilassa jää vain himmeä poistumispainike. */
+  #ride .r1, #ride .r2, #ride .tilt, #ride .full, #top { transition:opacity .3s, visibility .3s; } body.idle #ride .r2, body.idle #ride .tilt, body.idle #top, body.idle:not(.full) #ride .full, body.idle.full #ride .r1 { opacity:0; visibility:hidden; }
+}
+@media (orientation:landscape) and (max-height:500px) and (min-width:560px) and (max-width:660px) { #ride .r1 .badge { display:none; } #ride .r1 { padding-left:12px; } }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
