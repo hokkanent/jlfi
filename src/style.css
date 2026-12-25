@@ -37,6 +37,7 @@ tr[data-t],tr[data-s] { cursor:pointer; } td button { text-align:left; width:100
 fieldset { border:0; padding:0; margin:0 0 18px; } legend { font-size:14px; color:var(--dim); margin-bottom:8px; padding:0; }
 .seg { display:flex; background:var(--ink2); border-radius:10px; padding:3px; } .seg button { flex:1; min-height:42px; border-radius:8px; font-size:15px; padding:0 4px; } .seg button[aria-pressed=true] { background:var(--txt); color:var(--ink); font-weight:600; }
 .chk { display:flex; align-items:center; min-height:46px; border-top:1px solid var(--line); } .chk input { appearance:none; width:46px; height:28px; border-radius:14px; background:var(--line); margin-left:auto; position:relative; transition:background .15s; } .chk input::after { content:''; position:absolute; left:3px; top:3px; width:22px; height:22px; border-radius:50%; background:var(--txt); transition:transform .15s; } .chk input:checked { background:var(--vr); } .chk input:checked::after { transform:translateX(18px); }
+.sub p { font-size:14px; color:var(--dim); margin:-10px 60px 10px 0; }
 .src { font-size:14px; color:var(--dim); } .src a { color:var(--txt); }
 .msg { color:var(--dim); padding:14px 0; }
 #ride { position:fixed; left:12px; right:12px; bottom:calc(12px + var(--sb)); background:var(--ink); border-radius:16px; padding:12px 14px; }

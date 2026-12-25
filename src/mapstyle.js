@@ -74,6 +74,6 @@ export function applyEnvironment(map, e, photo) {
   // Kesäpäivän ilmakuva sovitetaan auringon korkeuteen.
   const dark = Math.max(0, (e.lamp - .3) / .7);
   for (const id of ['photo-base', 'photo']) { map.setPaintProperty(id, 'raster-brightness-max', 1 - .68 * dark); map.setPaintProperty(id, 'raster-saturation', .02 - .45 * dark); map.setPaintProperty(id, 'raster-contrast', .06 * (1 - dark)); }
-  map.setLight({ anchor: 'map', position: [1.5, e.az, Math.max(15, Math.min(80, 90 - e.alt))], color: e.lamp > .9 ? '#a9bfe6' : soft(e.sun), intensity: e.lamp > .9 ? .25 : .45 });
+  map.setLight({ anchor: 'map', position: e.lamp > .9 && e.moon?.alt > 1 ? [1.5, e.moon.az, Math.max(15, Math.min(80, 90 - e.moon.alt))] : [1.5, e.az, Math.max(15, Math.min(80, 90 - e.alt))], color: e.lamp > .9 ? '#a9bfe6' : soft(e.sun), intensity: e.lamp > .9 ? .25 : .45 });
   map.setSky({ 'sky-color': e.sky, 'horizon-color': e.horizon, 'fog-color': e.fog, 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .55, 'atmosphere-blend': 0 });
 }

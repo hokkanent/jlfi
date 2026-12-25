@@ -18,6 +18,7 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 - **Nousta kyytiin.** Junaa voi seurata ulkoa, ohjaamosta tai ikkunapaikalta. Ulkoa katsottaessa vetäminen kiertää kameraa ja nipistys tai rulla muuttaa etäisyyttä. Ohjaamossa ja ikkunapaikalla vetäminen kääntää katsetta rajatusti, puhelimella halutessa myös laitteen kallistaminen, ja ikkunan reunat tulevat näkyviin.
 - **Katsoa junan tiedot.** Reitti, pysähdykset, raiteet, nopeus, myöhästyminen ja kokoonpano.
 - **Katsoa aseman lähdöt.** Napauta asemaa tai hae se nimellä.
+- **Nähdä oikea taivas ja sää.** Aurinko, kuu ja tähdet ovat taivaalla oikeilla paikoillaan, ja pilvet, sade, lumi ja sumu tulevat lähimmiltä sääasemilta. Kummankin saa asetuksista pois.
 - **Vaihtaa näkymää.** Valo seuraa oikeaa aurinkoa, tai sen voi asettaa aamuksi, päiväksi, illaksi tai yöksi. Ilmakuvat, maaston muodot, puut ja rakennukset saa pois päältä.
 - **Jakaa linkin.** Osoite muuttuu valinnan mukaan, esimerkiksi `#juna=27` tai `#asema=TPE`.
 
@@ -35,7 +36,9 @@ Näppäimistöllä `/` avaa haun ja `Esc` sulkee paneelin tai poistuu kyydistä.
 | Aikataulut, myöhästymiset ja raiteet | Puiden paikat ja lajit metsäalueiden sisällä |
 | Kokoonpanot, kun ne on ilmoitettu | Ajolankapylväiden paikat |
 | Rataverkko, sähköistys ja maaston muodot | Talojen julkisivut (yksiväriset laatikot) |
-| Ilmakuvat ja auringon korkeus | Valaistujen talojen valinta yöllä |
+| Ilmakuvat | Valaistujen talojen valinta yöllä |
+| Auringon, kuun ja tähtien paikat, kuun vaihe | Kuun koko (noin nelinkertainen) |
+| Pilvisyys, sade ja sumu lähimmiltä sääasemilta | Pilvien muodot |
 
 Jos kokoonpanoa ei ole ilmoitettu, se arvioidaan junatyypistä ja junan tiedoissa lukee niin. Junat näkyvät tarkoituksella noin 6–25 sekuntia myöhässä, jotta liike pysyy tasaisena.
 
@@ -82,10 +85,14 @@ Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä
 | `src/spill.js` | Matkustamon ikkunoista maastoon lankeava valo |
 | `src/mapstyle.js` | Pohjakartan ulkoasu |
 | `src/env.js` | Värit ja valo auringon korkeudesta |
+| `src/sky.js` | Aurinko, kuu, tähdet ja pilvet |
+| `src/weather.js` | Ilmatieteen laitoksen säähavainnot |
+| `src/precip.js` | Sade, lumi ja sumu |
 | `src/photo.js` | Ilmakuvat ja niiden välimuisti |
 | `index.html` | Sivun runko, jakotiedot, rakenteinen data ja Tietoja-ikkuna |
 | `public/llms.txt`, `public/sitemap.xml` | Tiivistelmä kielimalleille ja sivukartta |
 | `src/ui.js`, `src/style.css` | Paneelit, haku ja asetukset |
+| `public/data/stars.bin` | Tähdet, noin 1 200 kirkkainta (`scripts/build-stars.mjs`) |
 | `public/data/rails.bin` | Rataverkko, noin 8 400 raidekilometriä |
 
 ### Rataverkon päivittäminen
@@ -111,6 +118,8 @@ Sama yöajo piirtää junien jakokuvat (`scripts/share-images.mjs`): junan numer
 | Junien sijainnit, aikataulut ja kokoonpanot | [Fintraffic / Digitraffic](https://www.digitraffic.fi/) | CC BY 4.0 |
 | Raiteet, ajolangat ja tunnelit | [Väylävirasto](https://vayla.fi/) | CC BY 4.0 |
 | Ilmakuvat | [Maanmittauslaitoksen](https://www.maanmittauslaitos.fi/) ortokuvat 9/2024 (ajankohta Kapsin rajapinnan mukaan), jakelu [Kapsin karttapalvelusta](https://kartat.kapsi.fi/) | CC BY 4.0 |
+| Säähavainnot | [Ilmatieteen laitos](https://www.ilmatieteenlaitos.fi/avoin-data) | CC BY 4.0 |
+| Tähdet | [d3-celestial](https://github.com/ofrohn/d3-celestial) | BSD-3-Clause |
 | Pohjakartta ja talot | [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL (OpenStreetMap) |
 | Maaston korkeudet | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Avoimia lähteitä, [luettelo](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
 

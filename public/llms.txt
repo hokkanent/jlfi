@@ -12,7 +12,7 @@
 - Long-distance, commuter and freight trains and shunting work across Finland, whenever a position is available
 - For each train: route, stops, platforms, speed, delay and composition
 - For each station: departing trains
-- Aerial photos, terrain and 3D buildings. Lighting follows the real sun
+- Aerial photos, terrain and 3D buildings. Sun, moon and stars are at their real positions, and clouds, rain, snow and fog follow current observations
 - Trains only: no buses, trams or metro
 
 ## Accuracy
@@ -32,6 +32,8 @@
 - Train positions, timetables, compositions: Fintraffic / Digitraffic, CC BY 4.0, https://www.digitraffic.fi/
 - Tracks, catenary, tunnels: Finnish Transport Infrastructure Agency (Väylävirasto), CC BY 4.0
 - Aerial photos: National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0
+- Weather observations: Finnish Meteorological Institute, CC BY 4.0
+- Stars: d3-celestial, BSD-3-Clause
 - Base map and buildings: OpenStreetMap contributors, ODbL, via OpenFreeMap
 
 ## Source code

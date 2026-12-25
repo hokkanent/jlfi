@@ -26,3 +26,11 @@ export function sunMoment(kind, lat, lng, now = new Date()) {
   const top = pts.reduce((a, b) => (b[1] > a[1] ? b : a)), half = kind === 'aamu' ? pts.filter(p => p[0] <= top[0]) : kind === 'ilta' ? pts.filter(p => p[0] >= top[0]) : pts;
   return half.reduce((a, b) => (Math.abs(b[1] - want) < Math.abs(a[1] - want) ? b : a))[0];
 }
+
+const rgb = hex, str = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+/** Pilvet harmaannuttavat taivaan ja himmentävät auringon, sumu tuo taivaanrannan väriin samaa harmaata. */
+export function weathered(e, w) {
+  const c = Math.max(w.cloud ** 2, w.fog); if (c < .02) return e; const out = { ...e, sunI: e.sunI * (1 - .85 * c), hemiI: e.hemiI * (1 + .12 * c * (1 - e.lamp)) };
+  const gray = (k, dim, amount) => { const v = rgb(e[k]), l = (v[0] * .3 + v[1] * .59 + v[2] * .11) * dim; out[k] = str(v.map((x, i) => x + (l * [.98, 1, 1.03][i] - x) * amount)); };
+  gray('sky', 1.12, .9 * c); gray('horizon', .93, .85 * c); gray('fog', .95, .8 * c); gray('hemiSky', 1, .6 * c); return out;
+}

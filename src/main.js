@@ -6,7 +6,9 @@ import { followTilt, requestTilt, tiltSupported } from './tilt.js';
 import { heightProtocol, prefetchHeights } from './heights.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { mapStyle, applyEnvironment, LABELS } from './mapstyle.js';
-import { environment, sunMoment } from './env.js';
+import { environment, sunMoment, weathered } from './env.js';
+import { moonAt } from './sky.js';
+import { fetchWeather, weatherAt, describe, CLEAR } from './weather.js';
 import { Scene3D } from './scene.js';
 import { RailGraph } from './railgraph.js'; import { decodeRails } from './railcodec.js'; import { Motion } from './motion.js';
 import { consist, carLength } from './models.js';
@@ -21,7 +23,7 @@ const phone = matchMedia('(pointer:coarse)').matches;
 const saved = JSON.parse(localStorage.getItem('raidelintu') || '{}');
 export const state = {
   trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0, tilt: false,
-  opt: { light: 'nyt', trees: true, terrain: true, buildings: true, photo: true, cat: 'kaikki', late: false, ...saved },
+  opt: { light: 'nyt', trees: true, terrain: true, buildings: true, photo: true, sky: true, weather: true, cat: 'kaikki', late: false, ...saved },
 };
 const opt = state.opt, save = () => localStorage.setItem('raidelintu', JSON.stringify(opt));
 
@@ -43,6 +45,7 @@ map.addControl(new AttributionControl({ compact: true, customAttribution: [
   `Junat: ${link('https://www.digitraffic.fi/', 'Fintraffic / Digitraffic')} CC BY 4.0`,
   `Rata: ${link('https://vayla.fi/vaylista/aineistot/avoindata', 'Väylävirasto')} CC BY 4.0`,
   `Ilmakuvat: ${link('https://www.maanmittauslaitos.fi/', 'Maanmittauslaitos')} 9/2024 CC BY 4.0, ${link('https://kartat.kapsi.fi/', 'Kapsi')}`,
+  `Sää: ${link('https://www.ilmatieteenlaitos.fi/avoin-data', 'Ilmatieteen laitos')} CC BY 4.0`,
   `Korkeudet: ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Terrain Tiles')}`,
   '<a href="#tietoja">Kaikki aineistot ja tekniikat</a>',
 ] }), 'bottom-left');
@@ -54,18 +57,31 @@ if (import.meta.env.DEV || location.search.includes('debug')) window.raidelintu 
 
 // ---------- valo ----------
 const simDate = () => { if (opt.light === 'nyt') return new Date(); const c = map.getCenter(); return sunMoment(opt.light, c.lat, c.lng); };
-let envKey = '';
+let envKey = '', skyAt = 0, stations = null, weatherOk = 0, weather = CLEAR;
+/** Taivas ja sää kuuluvat maisemaan: koko maan kuvassa niitä ei näy eikä haeta. */
+const close = () => !!state.ride || map.getZoom() > 11;
 function updateLight(force) {
-  const c = map.getCenter(); env = environment(simDate(), c.lat, c.lng);
-  const k = env.alt.toFixed(0) + '|' + (env.az / 6 | 0); if (!force && k === envKey) return; envKey = k;
+  const now = performance.now(); if (!force && now - skyAt < 1000) return; skyAt = now; // kyydissä kamera liikkuu joka kuvassa
+  const c = map.getCenter(), date = simDate(), fresh = stations && Date.now() - weatherOk < 60 * 60e3; weather = opt.weather && fresh && close() ? weatherAt(stations, c.lng, c.lat) : CLEAR;
+  env = weathered(environment(date, c.lat, c.lng), weather); env.moon = opt.sky ? { ...moonAt(date, c.lat, c.lng), clear: 1 - .9 * weather.cloud } : null;
+  scene.sky.update(date, c.lat, c.lng, env, Math.max(weather.cloud, weather.fog), opt.sky); scene.precip.set(weather, env);
+  const m = env.moon, k = [env.alt.toFixed(0), env.az / 6 | 0, m && env.lamp > .9 ? `${m.alt / 3 | 0} ${m.az / 6 | 0}` : '', weather.cloud.toFixed(1), weather.fog.toFixed(1)].join('|'); if (!force && k === envKey) return; envKey = k;
   applyEnvironment(map, env, opt.photo); scene.setEnvironment(env); map.triggerRepaint();
 }
+scene.sky.onload = () => map.triggerRepaint();
+/** Havainnot päivittyvät 10 minuutin välein. Vanhaa säätä näytetään enintään tunti, jos palvelu ei vastaa. */
+let weatherAsk = 0;
+async function updateWeather() {
+  if (!opt.weather || !close() || Date.now() - weatherAsk < (Date.now() - weatherOk < 11 * 60e3 ? 10 * 60e3 : 60e3)) return; weatherAsk = Date.now();
+  stations = await fetchWeather(); weatherOk = Date.now(); updateLight(true); ui.weather();
+}
+const weatherText = () => (opt.weather ? describe(weather) : '');
 export function applyOptions() {
   save(); if (!map.getSource('dem')) return;
   updateTerrain(); map.setLayoutProperty('hill', 'visibility', opt.terrain ? 'visible' : 'none');
   map.setLayoutProperty('building', 'visibility', opt.buildings ? 'visible' : 'none');
   for (const id of ['photo-base', 'photo']) map.setLayoutProperty(id, 'visibility', opt.photo ? 'visible' : 'none');
-  scene.showTrees = opt.trees; updateLight(true); refreshScenery(true);
+  scene.showTrees = opt.trees; updateLight(true); updateWeather().catch(console.warn); refreshScenery(true);
 }
 
 /** Korkeudet ladataan vasta, kun maaston muodot erottuvat: koko Suomen kuvassa ne vain hidastaisivat avausta. */
@@ -256,7 +272,7 @@ function frame(now) {
     if (!visible(t) && t !== state.ride && t !== state.selected) continue; list.push(t);
     if (near && dist(t.p[0], t.p[1], c.lng, c.lat) < reach) { setCars(t); solid.push({ id: t.id, path: t.motion, s, cars: t.cars, scale, lit: t === state.ride }); }
   }
-  const was = busy; scene.placeTrains(solid); busy = solid.length > 0 || !!state.ride;
+  const was = busy; scene.placeTrains(solid); busy = solid.length > 0 || !!state.ride || scene.precip.active; scene.sky.drift(dt, weather.wind);
   if (state.ride) { rideCamera(state.ride, dt); loadAhead(state.ride, now); ui.hud(); }
   if (near) { const q = map.getCenter(); if (now - sceneryAt > 250) { sceneryAt = now; const p = state.ride?.p || [q.lng, q.lat]; scene.updateScenery(p[0], p[1], map.getZoom()); } scene.settle(); if (busy || was) map.triggerRepaint(); }
   drawLabels(list, map.getZoom());
@@ -264,7 +280,7 @@ function frame(now) {
 let sT; const refreshScenery = f => { clearTimeout(sT); sT = setTimeout(() => { const c = state.ride?.p || map.getCenter().toArray(); scene.updateScenery(c[0], c[1], map.getZoom(), f); map.triggerRepaint(); }, 350); };
 
 // ---------- käyttöliittymä ----------
-const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars, toggleTilt, tiltSupported });
+const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars, toggleTilt, tiltSupported, weatherText });
 function pad() { const s = $('#sheet'); return innerWidth < 760 && !s.hidden ? { bottom: Math.min(s.offsetHeight, innerHeight * .62) } : { bottom: 0 }; }
 function flyToTrain(t) { const p = t.p || t.motion.at(t.motion.disp || 0); if (p) map.flyTo({ center: [p[0], p[1]], zoom: Math.max(14.8, map.getZoom()), pitch: 55, padding: pad(), duration: 1800 }); }
 function flyToStation(s) { map.flyTo({ center: [s.lon, s.lat], zoom: Math.max(14.6, Math.min(16.5, map.getZoom())), pitch: 55, padding: pad(), duration: 1800 }); }
@@ -281,7 +297,7 @@ map.on('pitch', () => ($('#tilt').textContent = map.getPitch() > 20 ? '2D' : '3D
 $('#tilt').onclick = () => map.easeTo({ pitch: map.getPitch() > 20 ? 0 : 60 });
 $('#compass').onclick = () => map.easeTo({ bearing: 0 });
 $('#locate').onclick = () => navigator.geolocation?.getCurrentPosition(p => map.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 13.5, pitch: 50 }), () => ui.toast('Sijaintia ei saatu. Salli sijainti selaimen asetuksista.'), { timeout: 8000 });
-map.on('moveend', () => { updateLight(); if (!state.ride) sharpen(follow(null)); }); map.on('zoom', () => map.getSource('dem') && updateTerrain()); setInterval(updateLight, 30e3);
+map.on('moveend', () => { updateLight(); if (!state.ride) sharpen(follow(null)); }); map.on('zoom', () => map.getSource('dem') && updateTerrain()); setInterval(updateLight, 30e3); every(updateWeather, 5000);
 map.on('sourcedata', e => { if (e.isSourceLoaded && e.sourceId === 'omt' && e.tile) { scene.areasUntil = performance.now() + 2000; if (map.getZoom() > 15) map.triggerRepaint(); } });
 map.on('pitchend', () => ui.count()); $('#tilt').textContent = '3D';
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); if (state.ride) wakeLock(); } });

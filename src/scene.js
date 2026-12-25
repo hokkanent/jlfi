@@ -4,6 +4,8 @@ import { MercatorCoordinate } from 'maplibre-gl';
 import { carModel, setWindowLight, treeGeometries } from './models.js';
 import { WindowSpill } from './spill.js';
 import { Interior } from './interior.js';
+import { Sky } from './sky.js';
+import { Precipitation } from './precip.js';
 import { edgesNear } from './railgraph.js';
 import { dist } from './geo.js';
 
@@ -17,6 +19,7 @@ export class Scene3D {
     this.cars = []; this.matrix = null; this.showTrees = true; this.graph = null; this.lamp = 0;
     this.setOrigin(25, 61); this.probe = []; this.areasUntil = Infinity; this.asked = 0;
     this.scenery = new THREE.Group(); this.scene.add(this.scenery); this.interior = new Interior();
+    this.sky = new Sky(); this.precip = new Precipitation(); this.scene.add(this.sky.group, this.precip.group);
   }
   onAdd(map, gl) {
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
@@ -36,7 +39,10 @@ export class Scene3D {
 
   setEnvironment(e) {
     const az = e.az * Math.PI / 180, al = Math.max(4, e.alt) * Math.PI / 180;
-    const moon = e.lamp > .9; if (moon) { this.sun.position.set(-.5, -.4, .75); this.sun.color.set('#9db8ee'); this.sun.intensity = 1.1; }
+    const moon = e.lamp > .9; if (moon) { // oikea kuu, jos se on käytössä ja näkyvissä; muuten himmeä yleisvalo samasta suunnasta kuin ennen
+      const m = e.moon, up = m && m.alt > 1; this.sun.position.set(...(up ? m.dir : [-.5, -.4, .75])); if (up) this.sun.position.z = Math.max(.15, this.sun.position.z);
+      this.sun.color.set('#9db8ee'); this.sun.intensity = up ? .5 + 1.1 * m.lit * m.clear : m ? .5 : 1.1;
+    }
     else this.sun.position.set(Math.sin(az) * Math.cos(al), Math.cos(az) * Math.cos(al), Math.sin(al)); if (!moon) { this.sun.color.set(e.sun); this.sun.intensity = e.sunI; }
     this.hemi.position.set(0, 0, 1); this.hemi.color.set(e.hemiSky); this.hemi.groundColor.set(e.hemiGround); this.hemi.intensity = e.hemiI * (1 + .9 * e.lamp);
     this.lamp = e.lamp; setWindowLight(e.lamp); this.interior.setLamp(e.lamp);
@@ -235,6 +241,8 @@ export class Scene3D {
     const h = this.map.getCanvas().height, z = this.map.getZoom(), lat = this.map.getCenter().lat;
     const ppm = 512 * 2 ** z / (40075016.7 * Math.cos(lat * Math.PI / 180));
     this.glow.material.uniforms.px.value = ppm * (h / 2) / Math.tan(args.fov / 2);
+    const cv = this.map.getCanvas(), dpr = cv.width / (cv.clientWidth || cv.width); this.sky.starMat.uniforms.dpr.value = dpr;
+    this.precip.render(P, this.camera.projectionMatrixInverse, this.glow.material.uniforms.px.value, dpr, z > 15 || !!this.interior.view, performance.now());
     this.renderer.resetState(); this.renderer.render(this.scene, this.camera);
     const c = this.map.getCanvas(); this.interior.render(this.renderer, this.map.getVerticalFieldOfView(), c.width / c.height);
   }
