@@ -13,11 +13,11 @@ export function mapStyle(e) {
     version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
       omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
-      dem: { type: 'raster-dem', tiles: ['maasto://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, maxzoom: 12, attribution: 'Rata: <a href="https://vayla.fi/vaylista/aineistot/avoindata" target="_blank" rel="noopener">Väylävirasto</a> CC BY 4.0 | <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' },
+      dem: { type: 'raster-dem', tiles: ['maasto://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, maxzoom: 12 },
       dem2: { type: 'raster-dem', tiles: ['maasto://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, maxzoom: 12 },
       rails: { type: 'geojson', tolerance: .6, data: { type: 'FeatureCollection', features: [] } },
       photoBase: { type: 'raster', tiles: ['photo://{z}/{x}/{y}'], tileSize: 512, minzoom: 11, maxzoom: 15, bounds: [19, 59.4, 31.7, 70.2] },
-      photo: { type: 'raster', tiles: ['photo://{z}/{x}/{y}'], tileSize: 512, minzoom: 11, maxzoom: 16, bounds: [19, 59.4, 31.7, 70.2], attribution: '<a href="https://www.maanmittauslaitos.fi/" target="_blank" rel="noopener">Maanmittauslaitoksen</a> ortokuvat 9/2024, CC BY 4.0, <a href="https://kartat.kapsi.fi/" target="_blank" rel="noopener">Kapsi</a>' },
+      photo: { type: 'raster', tiles: ['photo://{z}/{x}/{y}'], tileSize: 512, minzoom: 11, maxzoom: 16, bounds: [19, 59.4, 31.7, 70.2] },
       stations: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [

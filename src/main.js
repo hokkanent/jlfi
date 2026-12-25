@@ -37,7 +37,16 @@ const map = new MapGL({
   container: 'map', style: mapStyle(env), center: [25.2, 62.6], zoom: innerWidth < 700 ? 5.2 : 5.9, minZoom: 4, maxZoom: 21, maxPitch: MAX_PITCH, attributionControl: false,
   pixelRatio: Math.min(devicePixelRatio, 2), canvasContextAttributes: { antialias: true }, fadeDuration: 150, maxBounds: [[5, 55], [46, 73]], hash: false,
 });
-map.addControl(new AttributionControl({ compact: true, customAttribution: 'Junat: <a href="https://www.digitraffic.fi/" target="_blank" rel="noopener">Fintraffic / Digitraffic</a> CC BY 4.0' }), 'bottom-left');
+// Lähteet luetellaan aina kaikki, vaikka ilmakuvia tai korkeuksia ei vielä olisi ladattu. Pohjakartan lähteet tulevat kartan tiedoista.
+const link = (url, name) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`;
+map.addControl(new AttributionControl({ compact: true, customAttribution: [
+  `Junat: ${link('https://www.digitraffic.fi/', 'Fintraffic / Digitraffic')} CC BY 4.0`,
+  `Rata: ${link('https://vayla.fi/vaylista/aineistot/avoindata', 'Väylävirasto')} CC BY 4.0`,
+  `Ilmakuvat: ${link('https://www.maanmittauslaitos.fi/', 'Maanmittauslaitos')} 9/2024 CC BY 4.0, ${link('https://kartat.kapsi.fi/', 'Kapsi')}`,
+  `Korkeudet: ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Terrain Tiles')}`,
+  '<a href="#tietoja">Kaikki aineistot ja tekniikat</a>',
+] }), 'bottom-left');
+map.getContainer().addEventListener('click', e => { if (!e.target.closest('a[href="#tietoja"]')) return; e.preventDefault(); $('#about').showModal(); $('#made').scrollIntoView(); });
 setTimeout(() => $('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 6000);
 const scene = new Scene3D(map);
 export const app = { map, scene, state };
