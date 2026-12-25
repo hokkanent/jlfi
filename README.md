@@ -48,7 +48,7 @@ Sivu on pelkkiä staattisia tiedostoja. Omaa palvelinta, tietokantaa tai API-ava
 3. **Liike** lasketaan havaintojen väliin junan ilmoittamista nopeuksista niin, ettei juna peruuta. Näyttöviive säätyy sen mukaan, kuinka myöhässä havainnot saapuvat.
 4. **Aikataulut ja kokoonpanot** päivittyvät 30 sekunnin välein.
 5. **Piirto.** MapLibre GL JS piirtää kartan, maaston ja talot. three.js piirtää samaan kuvaan junat, kiskot, ajolangat ja puut. Junamallit luodaan koodilla, joten mallitiedostoja ei ladata.
-6. **Ilmakuvat** tulevat näkyviin lähennettäessä. Tarkan kuvan alla on aina karkeampi kuva. Kyydissä tarkat kuvat haetaan ennakkoon noin 15 sekunnin ajomatkalta, ikkunanäkymässä vain ikkunan puolelta. Haetut kuvat säilyvät laitteella noin kuukauden, noin 45 Mt, joten samaa rataa ei tarvitse hakea uudelleen. Jos kuvia ei saada, alta näkyy piirretty kartta.
+6. **Ilmakuvat** tulevat näkyviin lähennettäessä. Tarkan kuvan alla on aina karkeampi kuva. Kyydissä tarkat kuvat haetaan vain radan vierestä, ennakkoon noin 15 sekunnin ajomatkalta ja ikkunanäkymässä vain ikkunan puolelta. Kauempana riittää karkeampi kuva. Haetut kuvat säilyvät laitteella noin kuukauden, noin 45 Mt, joten samaa rataa ei tarvitse hakea uudelleen. Jos kuvia ei saada, alta näkyy piirretty kartta.
 
 ![Helsingin asema yöllä](docs/helsinki-yo.jpg)
 
@@ -113,7 +113,8 @@ Käännös tekee myös sivut `juna/<numero>/`, joista jaetun junan linkki saa es
 ## Tunnetut rajoitukset
 
 - Sivua on testattu ohjelmallisesti ohjatulla Chrome-selaimella, myös puhelimen kokoisena. Sujuvuutta oikeilla puhelimilla ei ole vielä mitattu.
-- Kyydissä ilmakuvat kuluttavat dataa noin 1 Mt kilometriä kohti, kun reittiä ei ole ajettu aiemmin.
+- Kyydissä ilmakuvat kuluttavat dataa noin 0,3 Mt kilometriä kohti, kun reittiä ei ole ajettu aiemmin. Junatiedot vievät noin 0,1 Mt minuutissa.
+- Hitaalla laitteella kartta laskee piirtotarkkuuttaan, jotta liike pysyy sujuvana. Maaston korkeudet ladataan vasta lähennettäessä.
 - Kapsin karttapalvelu on vapaaehtoisten ylläpitämä, joten ilmakuvat voivat olla välillä poissa.
 - Pitkissä tunneleissa sijainti voi puuttua, jolloin juna pysähtyy kartalla ja hyppää myöhemmin eteenpäin.
 - Talot ovat yksinkertaisia laatikoita, ja sillat ja tunnelit seuraavat maanpintaa.

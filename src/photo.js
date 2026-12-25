@@ -1,19 +1,18 @@
-// Ilmakuvat Kapsin WMS-palvelusta. Näkyvät ruudut haetaan ensin, kyydissä myös radan suunta ennakkoon.
+// Ilmakuvat Kapsin WMS-palvelusta. Kyydissä tarkimmat ruudut haetaan vain radan vierestä ja ennakkoon, muualla riittää karkeampi kuva.
 // Haetut kuvat jäävät muistiin ja laitteelle, jottei vapaaehtoisten palvelua eikä kävijän liittymää kuormiteta turhaan.
 // Kapsin valmiit karttaruudut (/ortokuva/z/x/y.jpg) ohjaavat osoitteeseen, jonka varmenne ei kelpaa selaimille (tarkistettu 12/2026).
-import { clamp } from './geo.js';
 
-const WMS = 'https://tiles.kartat.kapsi.fi/ortokuva?service=WMS&version=1.1.1&request=GetMap&layers=ortokuva&styles=&srs=EPSG:3857&width=512&height=512&format=image/jpeg&bbox=';
+const WMS = 'https://tiles.kartat.kapsi.fi/ortokuva?service=WMS&version=1.1.1&request=GetMap&layers=ortokuva&styles=&srs=EPSG:3857&format=image/jpeg';
 const HALF = 20037508.342789244, MAX = 200; // ruutua muistissa
-const SLOTS = 12, AHEAD_SLOTS = 6, SIDE = 200; // hakuja kerralla, niistä ennakkoon; m pisteen ympäriltä
+const SLOTS = 12, AHEAD_SLOTS = 6, SIDE = 60; // hakuja kerralla, niistä ennakkoon; m pisteen ympäriltä
 const KEEP = 800, AGE = 30 * 864e5; // laitteella enintään noin 45 Mt, kuukauden ajan
 export const PHOTO_ZOOM = 16;
 
 // ---------- haku ja tallennus laitteelle ----------
 const store = globalThis.caches ? caches.open('ilmakuvat-1').catch(() => null) : Promise.resolve(null);
 let puts = 0;
-async function load(z, x, y) {
-  const s = 2 * HALF / 2 ** z, w = x * s - HALF, n = HALF - y * s, url = WMS + [w, n - s, w + s, n].join(',');
+async function load(z, x, y, px) {
+  const s = 2 * HALF / 2 ** z, w = x * s - HALF, n = HALF - y * s, url = `${WMS}&width=${px}&height=${px}&bbox=${[w, n - s, w + s, n]}`;
   const c = await store, hit = await c?.match(url).catch(() => null);
   if (hit && Date.now() - hit.headers.get('x-haettu') < AGE) return hit.arrayBuffer();
   const data = await get(url).catch(() => new Promise(ok => setTimeout(ok, 1500)).then(() => get(url))); // yksi uusi yritys
@@ -51,16 +50,33 @@ function pump() {
 
 /** MapLibren protokolla photo://z/x/y. Ruutu, joka ehtii poistua näkymästä ennen haun alkua, jää hakematta. */
 export async function photoProtocol({ url }, abort) {
-  const k = url.slice(8), j = job(k); j.users++;
-  abort?.signal.addEventListener('abort', () => { if (--j.users <= 0 && j.state === 'odottaa' && jobs.get(k) === j) { jobs.delete(k); j.no(new DOMException('Peruttu', 'AbortError')); } }, { once: true });
+  const k = url.slice(8); if (near && k.startsWith(PHOTO_ZOOM + '/') && !near.has(k)) { blank.add(k); return { data: EMPTY.slice(0) }; }
+  const key = sized(k), j = job(key); j.users++; if (!key.endsWith('/512')) small.add(k);
+  abort?.signal.addEventListener('abort', () => { if (--j.users <= 0 && j.state === 'odottaa' && jobs.get(key) === j) { jobs.delete(key); j.no(new DOMException('Peruttu', 'AbortError')); } }, { once: true });
   pump(); return { data: (await j.p).slice(0) }; // kopio, koska kartta ottaa puskurin omakseen
 }
-/** Hae ennakkoon ruudut pisteiden [lon, lat] ympäriltä, tärkein ensin. Uusi kutsu korvaa vielä aloittamattomat haut. */
-export function prefetch(points, zoom) {
-  const z = clamp(Math.round(zoom), 14, PHOTO_ZOOM), n = 2 ** z, want = new Set();
+
+// ---------- kyydin rajaus ----------
+// Läpinäkyvä kuva: alta näkyy karkeampi ilmakuva.
+const EMPTY = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII='), c => c.charCodeAt(0)).buffer;
+let near = null; // sallitut tarkat ruudut (null = kaikki)
+const blank = new Set(), small = new Set(); // tyhjänä ja kevennettynä annetut
+/** Kyydissä pienempi kuva riittää, ellei täysi ole jo muistissa. */
+const sized = k => `${k}/${!near || jobs.has(k + '/512') ? 512 : k.startsWith(PHOTO_ZOOM + '/') ? 448 : 320}`;
+const around = points => {
+  const n = 2 ** PHOTO_ZOOM, out = new Set();
   for (const [lon, lat] of points) {
     const r = lat * Math.PI / 180, fx = (lon + 180) / 360 * n, fy = (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n, d = SIDE / (2 * HALF * Math.cos(r) / n);
-    for (let x = Math.floor(fx - d); x <= fx + d; x++) for (let y = Math.floor(fy - d); y <= fy + d; y++) want.add(`${z}/${x}/${y}`);
+    for (let x = Math.floor(fx - d); x <= fx + d; x++) for (let y = Math.floor(fy - d); y <= fy + d; y++) out.add(`${PHOTO_ZOOM}/${x}/${y}`);
   }
-  ahead = navigator.connection?.saveData ? [] : [...want].filter(k => !jobs.has(k)); pump();
+  return out;
+};
+/** Kyydissä: tarkat kuvat vain reitin known ympäriltä, ja niistä soon haetaan jo ennakkoon tärkein ensin.
+ *  Palauttaa ruudut, jotka kartan pitää nyt hakea uudelleen. Ilman reittiä rajaus poistuu. */
+export function follow(known, soon = []) {
+  near = known ? around(known) : null; if (!known) ahead = [];
+  else { ahead = navigator.connection?.saveData ? [] : [...around(soon)].map(sized).filter(k => !jobs.has(k)); pump(); }
+  const again = near ? [...blank].filter(k => near.has(k)) : [...new Set([...blank, ...small])];
+  if (near) again.forEach(k => blank.delete(k)); else { blank.clear(); small.clear(); }
+  return again.map(k => { const [z, x, y] = k.split('/').map(Number); return { z, x, y }; });
 }
