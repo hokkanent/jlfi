@@ -1,9 +1,113 @@
 # JLFI – Suomen junat 3D-kartalla
 
-`npm install`, `npm run dev`, `npm test`, `npm run build` (tulos kansioon `dist/`, toimii missä tahansa staattisessa palvelussa, myös alikansiossa).
+**Kokeile: https://hokkanent.github.io/jlfi/**
 
-- `src/motion.js` sovittaa GPS-havainnot rataverkolle ja laskee liikkeen havaintojen väliin (näyttöviive noin 6–25 s).
-- `src/models.js` piirtää junamallit, `src/scene.js` radan, ajolangat ja puut, `src/env.js` valon auringon korkeudesta.
-- `node scripts/build-rails.mjs` hakee rataverkon uudelleen tiedostoon `public/data/rails.bin`.
+JLFI näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulotteisella kartalla. Voit katsoa koko maata kerralla, lähentää yhteen junaan ja nousta sen kyytiin. Nimi tulee sanoista joukkoliikenne ja Suomi (FI). Esikuvana on Alankomaiden joukkoliikennekartta [OVNL](https://ovnl.matttimmermans.com).
 
-Lähteet: Fintraffic / Digitraffic CC BY 4.0, Väylävirasto CC BY 4.0, OpenFreeMap, OpenMapTiles, OpenStreetMap (ODbL), Terrain Tiles, Maanmittauslaitoksen ortoilmakuvat CC BY 4.0 Kapsin karttapalvelusta.
+![Tampereen asema ilmakuvan ja 3D-talojen kanssa](docs/tampere.jpg)
+
+## Mitä kartalla voi tehdä
+
+- **Seurata junia.** Kauko-, lähi- ja tavarajunat sekä vaihtotyöt näkyvät sitä mukaa kuin niistä saadaan sijainti. Vihreä on kaukojuna, violetti lähijuna ja harmaa muu juna. Keltainen reunus kertoo vähintään viiden minuutin myöhästymisestä.
+- **Nousta kyytiin.** Junaa voi seurata takaa, ohjaamosta tai ikkunapaikalta. Takaa katsottaessa vetäminen kiertää kameraa ja nipistys tai rulla muuttaa etäisyyttä.
+- **Katsoa junan tiedot.** Reitti, pysähdykset, raiteet, nopeus, myöhästyminen ja kokoonpano.
+- **Katsoa aseman lähdöt.** Napauta asemaa tai hae se nimellä.
+- **Vaihtaa näkymää.** Valo seuraa oikeaa aurinkoa, tai sen voi asettaa aamuksi, päiväksi, illaksi tai yöksi. Ilmakuvat, maaston muodot, puut ja rakennukset saa pois päältä.
+- **Jakaa linkin.** Osoite muuttuu valinnan mukaan, esimerkiksi `#juna=27` tai `#asema=TPE`.
+
+![Kyydissä takaa, ohjaamosta ja Tampereen asema puhelimella](docs/puhelin.jpg)
+
+Näppäimistöllä `/` avaa haun ja `Esc` sulkee paneelin tai poistuu kyydistä.
+
+## Mikä on totta ja mikä kuvitusta
+
+| Totta | Kuvitusta |
+| --- | --- |
+| Junien sijainnit ja nopeudet | Junamallien muodot ja väritykset |
+| Aikataulut, myöhästymiset ja raiteet | Puiden paikat ja lajit metsäalueiden sisällä |
+| Kokoonpanot, kun ne on ilmoitettu | Ajolankapylväiden paikat |
+| Rataverkko, sähköistys ja maaston muodot | Talojen julkisivut (yksiväriset laatikot) |
+| Ilmakuvat ja auringon korkeus | Valaistujen talojen valinta yöllä |
+
+Jos kokoonpanoa ei ole ilmoitettu, se arvioidaan junatyypistä ja junan tiedoissa lukee niin. Junat näkyvät tarkoituksella noin 6–25 sekuntia myöhässä, jotta liike pysyy tasaisena.
+
+## Miten se toimii
+
+Sivu on pelkkiä staattisia tiedostoja. Omaa palvelinta, tietokantaa tai API-avaimia ei ole, vaan selain hakee tiedot suoraan avoimista rajapinnoista.
+
+1. **Sijainnit** haetaan viiden sekunnin välein. Yksi juna lähettää uuden sijainnin yleensä noin kuuden sekunnin välein.
+2. **Sovitus raiteille.** Jokainen havainto kiinnitetään lähimpään raiteeseen, ja havaintojen väliin etsitään reitti rataverkkoa pitkin. Vaihteessa poikkeamisella on pieni hinta, jotta juna ei hypi raiteelta toiselle.
+3. **Liike** lasketaan havaintojen väliin junan ilmoittamista nopeuksista niin, ettei juna peruuta. Näyttöviive säätyy sen mukaan, kuinka myöhässä havainnot saapuvat.
+4. **Aikataulut ja kokoonpanot** päivittyvät 30 sekunnin välein.
+5. **Piirto.** MapLibre GL JS piirtää kartan, maaston ja talot. three.js piirtää samaan kuvaan junat, kiskot, ajolangat ja puut. Junamallit luodaan koodilla, joten mallitiedostoja ei ladata.
+6. **Ilmakuvat** tulevat näkyviin lähennettäessä. Kyydissä kuvat haetaan ennakkoon radan suunnassa. Jos kuvia ei saada, alta näkyy piirretty kartta.
+
+![Helsingin asema yöllä](docs/helsinki-yo.jpg)
+
+## Kehittäminen
+
+Tarvitset Node.js:n (kehitetty versiolla 22).
+
+```sh
+git clone https://github.com/hokkanent/jlfi
+cd jlfi
+npm install
+npm run dev      # kehityspalvelin
+npm test         # liikelaskennan testit
+npm run build    # valmis sivu kansioon dist/
+```
+
+Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä `jlfi`.
+
+### Tiedostot
+
+| Tiedosto | Tehtävä |
+| --- | --- |
+| `src/main.js` | Käynnistys, junien tila, kamera ja nimilaput |
+| `src/data.js` | Digitrafficin rajapinnat |
+| `src/motion.js` | Sijaintien sovitus raiteille ja liikkeen laskenta |
+| `src/railgraph.js`, `src/railcodec.js` | Rataverkko, reitinhaku ja tiivis tiedostomuoto |
+| `src/models.js` | Junamallit, kokoonpanot ja puiden muodot |
+| `src/scene.js` | 3D-kerros: junat, kiskot, ajolangat, puut ja valot |
+| `src/mapstyle.js` | Pohjakartan ulkoasu |
+| `src/env.js` | Värit ja valo auringon korkeudesta |
+| `src/photo.js` | Ilmakuvat ja niiden välimuisti |
+| `src/ui.js`, `src/style.css` | Paneelit, haku ja asetukset |
+| `public/data/rails.bin` | Rataverkko, noin 8 400 raidekilometriä |
+
+### Rataverkon päivittäminen
+
+```sh
+node scripts/build-rails.mjs
+```
+
+Skripti hakee raiteet, ajolangat ja tunnelit Väyläviraston rajapinnasta, liittää vaihteet toisiinsa ja kirjoittaa `public/data/rails.bin`-tiedoston. Latauksia säilytetään `.cache`-kansiossa. Tyhjennä se, kun haluat uudet tiedot.
+
+### Julkaisu
+
+GitHub Pages julkaisee haaran `gh-pages`. Lähdekoodi on haarassa `main`. Päivitys tehdään ajamalla `npm run build` ja viemällä `dist/`-kansion sisältö haaran `gh-pages` juureen. Julkaisu ei tapahdu itsestään, kun `main` muuttuu.
+
+## Tietolähteet
+
+| Aineisto | Lähde | Lisenssi |
+| --- | --- | --- |
+| Junien sijainnit, aikataulut ja kokoonpanot | [Fintraffic / Digitraffic](https://www.digitraffic.fi/) | CC BY 4.0 |
+| Raiteet, ajolangat ja tunnelit | [Väylävirasto](https://vayla.fi/) | CC BY 4.0 |
+| Ilmakuvat | [Maanmittauslaitos](https://www.maanmittauslaitos.fi/), jakelu [Kapsin karttapalvelusta](https://kartat.kapsi.fi/) | CC BY 4.0 |
+| Pohjakartta ja talot | [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL (OpenStreetMap) |
+| Maaston korkeudet | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | ks. lähteen ohje |
+
+## Tunnetut rajoitukset
+
+- Sivua on testattu ohjelmallisesti ohjatulla Chrome-selaimella, myös puhelimen kokoisena. Sujuvuutta oikeilla puhelimilla ei ole vielä mitattu.
+- Kyydissä ilmakuvat kuluttavat dataa arviolta 0,3 Mt kilometriä kohti.
+- Kapsin karttapalvelu on vapaaehtoisten ylläpitämä, joten ilmakuvat voivat olla välillä poissa.
+- Pitkissä tunneleissa sijainti voi puuttua, jolloin juna pysähtyy kartalla ja hyppää myöhemmin eteenpäin.
+- Talot ovat yksinkertaisia laatikoita, ja sillat ja tunnelit seuraavat maanpintaa.
+- Mukana ovat vain junat. Busseja, raitiovaunuja ja metroa ei ole.
+
+## Lisenssi
+
+Koodille ei ole vielä valittu lisenssiä. Tietoaineistoilla on omat lisenssinsä, jotka on lueteltu yllä.
+
+JLFI on harrasteprojekti, joka ei liity Fintrafficiin, Väylävirastoon eikä junayhtiöihin. Älä käytä sitä matkan ainoana aikataulutietona.
