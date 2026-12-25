@@ -1,7 +1,11 @@
 import { fetchBoard, destination, cleanName } from './data.js';
+import { trainHash, shareText } from './share.js';
 const $ = q => document.querySelector(q), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = t => new Date(t).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki' });
 const UNIT = { sm3end: 'Pendolino (Sm3)', sm6end: 'Sm6', sm5end: 'Flirt (Sm5)', sm7end: 'Flirt (Sm7)', sm4: 'Sm4', sm2: 'Sm1/Sm2', dm12: 'Kiskobussi (Dm12)', sr1: 'Sr1-veturi', sr2: 'Sr2-veturi', sr3: 'Sr3 Vectron', diesel: 'Dieselveturi' };
+
+const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3M7.8 7 12 2.8 16.2 7M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
+const CHECK = '<svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19.5 7"/></svg>';
 
 export function createUI(app, act) {
   const { state, map } = app, sheet = $('#sheet'), ride = $('#ride'); let mode = null, arg = null, timer = 0;
@@ -15,7 +19,7 @@ export function createUI(app, act) {
   const time = (s, e, diff) => (diff > 0 && e ? `<span class="old">${hm(s)}</span><span class="late">${hm(e)}</span>` : hm(s));
 
   function train(t) {
-    clearInterval(timer); state.selected = t; act.setCars(t); history.replaceState(null, '', '#juna=' + t.num);
+    clearInterval(timer); state.selected = t; act.setCars(t); history.replaceState(null, '', trainHash(t));
     const stops = []; for (const r of t.rows) { if (!r.stop) continue; const l = stops[stops.length - 1]; if (l && l.code === r.code && r.dep) { l.d = r; } else stops.push({ code: r.code, [r.dep ? 'd' : 'a']: r }); }
     const n = act.nextStop(t), main = t.cars.find(c => UNIT[c[0]]), known = t.comp?.order.length > 0;
     const passed = s => (s.d ? !!s.d.act : !!s.a?.act), first = stops.findIndex(s => !passed(s));
@@ -70,9 +74,17 @@ export function createUI(app, act) {
 
   function rideUI() {
     const t = state.ride; ride.hidden = !t; if (!t) { ride.innerHTML = ''; return; }
-    ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Takaa'], ['cab', 'Ohjaamo'], ['window', 'Ikkuna']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="off">Poistu</button></div>`;
+    ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Takaa'], ['cab', 'Ohjaamo'], ['window', 'Ikkuna']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="ic share" aria-label="Jaa juna">${SHARE}</button><button class="off">Poistu</button></div>`;
+    ride.querySelector('.share').onclick = e => share(t, e.currentTarget);
     ride.querySelector('.off').onclick = () => { act.stopRide(); train(t); };
     ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); })); hudAt = 0; hud();
+  }
+  /** Puhelimen oma jakovalikko; jos sitä ei ole, linkki kopioidaan. */
+  async function share(t, btn) {
+    const url = location.origin + location.pathname + trainHash(t), text = shareText(t, t.rows.length ? [sname(t.rows[0].code), sname(destination(t.rows))] : null);
+    if (navigator.share) try { await navigator.share({ title: 'Raidelintu', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); } catch { toast('Kopiointi ei onnistunut. Voit kopioida linkin osoiteriviltä.'); return; }
+    toast('Linkki kopioitu'); btn.innerHTML = CHECK; setTimeout(() => (btn.innerHTML = SHARE), 2000);
   }
   let hudAt = 0;
   function hud() {
