@@ -1,0 +1,12 @@
+<!doctype html><body style="margin:0;background:#9ab"><script type="module">
+import * as THREE from 'three'; import { carModel, consist, setWindowLight, treeGeometries } from '/src/models.js';
+const night = location.hash === '#n';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1500, 1000); document.body.append(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(night ? '#0b1420' : '#b9cbd3');
+const cam = new THREE.PerspectiveCamera(28, 1.5, 1, 900); cam.up.set(0, 0, 1); cam.position.set(75, 75, 48); cam.lookAt(-4, 8, 0);
+sc.add(new THREE.HemisphereLight('#dfe9ff', '#5a6048', night ? .25 : 1.6)); const d = new THREE.DirectionalLight('#fff3dc', night ? 0 : 2.4); d.position.set(60, 60, 80); sc.add(d);
+const sets = [{ type: 'S' }, { comp: { locos: ['Sm6'], order: ['x'] } }, { type: 'HL', line: 'K' }, { comp: { locos: ['Sm7'], order: ['x'] } }, { type: 'HL', line: 'R' }, { type: 'IC' }, { type: 'PYO' }, { comp: { locos: ['Sr3'], order: ['x', 'Eil', 'Ed', 'Edo'] } }, { comp: { locos: ['Sr1'], order: ['x', 'CEmt', 'Gfot'] } }, { type: 'HDM' }, { cat: 'Cargo' }];
+sets.forEach((t, i) => { let y = 42; for (const [k, f] of consist(t)) { const m = carModel(k), o = new THREE.Mesh(m.geometry, m.material); o.position.set(28 - i * 6.5, y - m.len / 2, 0); if (f) o.rotation.z = Math.PI; sc.add(o); y -= m.len + .5; if (y < -60) break; } });
+Object.values(treeGeometries()).forEach((g, i) => { const o = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); o.position.set(36, 30 - i * 6, 0); sc.add(o); });
+setWindowLight(night ? 1 : 0); r.render(sc, cam); window.done = 1;
+</script>
