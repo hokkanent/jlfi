@@ -7,7 +7,7 @@ export function createUI(app, act) {
   const { state, map } = app, sheet = $('#sheet'), ride = $('#ride'); let mode = null, arg = null, timer = 0;
   const sname = c => state.stations.get(c)?.name || cleanName(c || '');
   const badge = t => `<span class="badge ${t.cat === 'Commuter' ? 'c' : t.cat === 'Long-distance' ? '' : 'o'}">${esc(t.line || t.type || '–')}</span>`;
-  const late = d => (d === null || d === undefined ? '<span>ei tietoa</span>' : d <= 0 ? '<span class="ok">ajallaan</span>' : `<span class="late">+${d} min</span>`);
+  const late = d => (d === null || d === undefined ? '<span>ei tietoa</span>' : d <= 0 ? '<span class="ok">ajallaan</span>' : `<span class="late">+${esc(d)} min</span>`);
   const title = t => (t.line ? `${t.line}-juna ${t.num}` : `${{ PYO: 'Yöjuna', S: 'Pendolino', IC: 'InterCity', HDM: 'Taajamajuna', HL: 'Lähijuna' }[t.type] || t.type || 'Juna'} ${t.num}`);
   const show = (m, a, html) => { const keep = mode === m && arg === a ? sheet.scrollTop : 0; mode = m; arg = a; sheet.innerHTML = html; sheet.hidden = false; sheet.scrollTop = keep; document.body.classList.add('sheet'); sheet.querySelector('.x')?.addEventListener('click', close); };
   const close = () => { mode = arg = null; state.selected = null; clearInterval(timer); sheet.hidden = true; document.body.classList.remove('sheet'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); map.triggerRepaint(); };
@@ -19,7 +19,7 @@ export function createUI(app, act) {
     const stops = []; for (const r of t.rows) { if (!r.stop) continue; const l = stops[stops.length - 1]; if (l && l.code === r.code && r.dep) { l.d = r; } else stops.push({ code: r.code, [r.dep ? 'd' : 'a']: r }); }
     const n = act.nextStop(t), main = t.cars.find(c => UNIT[c[0]]), known = t.comp?.order.length > 0;
     const passed = s => (s.d ? !!s.d.act : !!s.a?.act), first = stops.findIndex(s => !passed(s));
-    show('train', t, head(badge(t), t.rows.length ? `${esc(sname(t.rows[0].code))} – ${esc(sname(destination(t.rows)))}` : 'Juna ' + t.num, esc(title(t))) +
+    show('train', t, head(badge(t), t.rows.length ? `${esc(sname(t.rows[0].code))} – ${esc(sname(destination(t.rows)))}` : 'Juna ' + esc(t.num), esc(title(t))) +
       `<button class="go" data-go>Nouse kyytiin</button>
       <dl class="facts"><div><dt>Nopeus</dt><dd data-v>${Math.round(t.speed)} km/h</dd></div><div><dt>Aikataulu</dt><dd>${late(act.delay(t))}</dd></div>${n ? `<div><dt>Seuraavaksi</dt><dd>${esc(sname(n.code))}</dd></div>` : ''}</dl>
       <p class="unitname">${main ? esc(UNIT[main[0]]) : 'Kalusto'}, ${t.cars.length} vaunua, noin ${Math.round(t.length)} m${known ? '' : '. Kokoonpano arvioitu junatyypistä'}</p>
@@ -36,7 +36,7 @@ export function createUI(app, act) {
     const load = async () => {
       try {
         const list = await fetchBoard(code); if (mode !== 'station' || arg !== code) return;
-        show('station', code, h + (list.length ? `<table>${list.map(t => { const live = state.trains.get(t.date + '/' + t.num); return `<tr data-t="${t.date}/${t.num}" class="${t.cancelled ? 'cx' : ''}"><td class="t">${time(t.row.sched, t.row.est, t.row.diff)}</td><td class="t">${badge(t)}</td><td class="nm"><button>${esc(sname(t.to))}</button></td><td class="tr">${t.cancelled ? '<span class="bad">peruttu</span>' : (t.row.track ? 'raide ' + esc(t.row.track) : '') + (live ? '' : '')}</td></tr>`; }).join('')}</table>` : '<p class="msg">Asemalta ei lähde junia lähiaikoina.</p>'));
+        show('station', code, h + (list.length ? `<table>${list.map(t => { const live = state.trains.get(t.date + '/' + t.num); return `<tr data-t="${esc(t.date)}/${esc(t.num)}" class="${t.cancelled ? 'cx' : ''}"><td class="t">${time(t.row.sched, t.row.est, t.row.diff)}</td><td class="t">${badge(t)}</td><td class="nm"><button>${esc(sname(t.to))}</button></td><td class="tr">${t.cancelled ? '<span class="bad">peruttu</span>' : (t.row.track ? 'raide ' + esc(t.row.track) : '') + (live ? '' : '')}</td></tr>`; }).join('')}</table>` : '<p class="msg">Asemalta ei lähde junia lähiaikoina.</p>'));
         sheet.querySelectorAll('[data-t]').forEach(e => (e.onclick = () => { const t = state.trains.get(e.dataset.t); if (t) { train(t); act.flyToTrain(t); } else toast('Juna ei ole vielä liikkeellä.'); }));
       } catch { if (mode === 'station' && arg === code) show('station', code, h + '<p class="msg">Lähtöjä ei saatu haettua. Yritetään uudelleen hetken päästä.</p>'); }
     };
@@ -50,7 +50,7 @@ export function createUI(app, act) {
       const q = f.value.trim().toLowerCase().replace(/\s+/g, ' '); if (!q) { res.innerHTML = ''; return; }
       const st = [...state.stations.values()].filter(s => s.passenger && s.name.toLowerCase().includes(q)).sort((a, b) => a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q) || a.name.localeCompare(b.name, 'fi')).slice(0, 6);
       const tr = [...state.trains.values()].filter(t => t.type && (`${t.type} ${t.num}`.toLowerCase().startsWith(q) || `${t.type}${t.num}`.toLowerCase().startsWith(q) || String(t.num).startsWith(q) || t.line.toLowerCase() === q)).slice(0, 10);
-      res.innerHTML = tr.map(t => `<button data-t="${t.id}">${badge(t)}<span>${esc(sname(t.rows[0]?.code))} – ${esc(sname(destination(t.rows)))}</span><small>${t.num}</small></button>`).join('') + st.map(s => `<button data-s="${esc(s.code)}"><span>${esc(s.name)}</span><small>asema</small></button>`).join('') || '<p class="msg">Ei osumia. Haku löytää asemat ja nyt liikkeellä olevat junat.</p>';
+      res.innerHTML = tr.map(t => `<button data-t="${esc(t.id)}">${badge(t)}<span>${esc(sname(t.rows[0]?.code))} – ${esc(sname(destination(t.rows)))}</span><small>${esc(t.num)}</small></button>`).join('') + st.map(s => `<button data-s="${esc(s.code)}"><span>${esc(s.name)}</span><small>asema</small></button>`).join('') || '<p class="msg">Ei osumia. Haku löytää asemat ja nyt liikkeellä olevat junat.</p>';
       res.querySelectorAll('[data-t]').forEach(e => (e.onclick = () => { const t = state.trains.get(e.dataset.t); if (t) { train(t); act.flyToTrain(t); } })); bindStations();
     };
     f.oninput = run; f.focus();
