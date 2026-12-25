@@ -7,7 +7,7 @@ import { Interior } from './interior.js';
 import { edgesNear } from './railgraph.js';
 import { dist } from './geo.js';
 
-const GAP = .6, MAX_CARS = 420, TREES = 6500, R_TRACK = 1100, R_TREES = 620;
+const GAP = .6, MAX_CARS = 420, TREES = 6500, R_TRACK = 1100, R_TREES = 620, AREA_ZOOM = 14;
 
 export class Scene3D {
   constructor(map) {
@@ -15,7 +15,7 @@ export class Scene3D {
     this.scene = new THREE.Scene(); this.camera = new THREE.Camera();
     this.sun = new THREE.DirectionalLight(); this.hemi = new THREE.HemisphereLight(); this.scene.add(this.sun, this.sun.target, this.hemi);
     this.cars = []; this.matrix = null; this.showTrees = true; this.graph = null; this.lamp = 0;
-    this.setOrigin(25, 61);
+    this.setOrigin(25, 61); this.probe = []; this.areasUntil = Infinity; this.asked = 0;
     this.scenery = new THREE.Group(); this.scene.add(this.scenery); this.interior = new Interior();
   }
   onAdd(map, gl) {
@@ -118,7 +118,7 @@ export class Scene3D {
   }
 
   buildTrack(lon, lat) {
-    const g = this.graph; if (!g) return;
+    const g = this.graph, all = [];
     const pos = [], uv = [], idx = [], wire = [], rp = [], ri = [], M = new THREE.Matrix4(); let np = 0;
     for (const id of edgesNear(g, lon, lat, R_TRACK)) {
       const e = g.edges[id]; if (e.flags & 2) continue; // tunneli
@@ -127,6 +127,7 @@ export class Scene3D {
       let prev = -1, rprev = 0, wp = null, next = 0;
       for (let i = 0; i < P.length; i++) {
         const p = P[i]; if (!p) { prev = -1; wp = null; continue; }
+        all.push([p[4][0], p[4][1], p[2] - .3]);
         const q = P[i + 1] || p, r = P[i - 1] || p, dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l, b = pos.length / 3;
         pos.push(p[0] - nx * 1.95, p[1] - ny * 1.95, p[2], p[0] + nx * 1.95, p[1] + ny * 1.95, p[2]); uv.push(0, p[3] / 1.22, 1, p[3] / 1.22);
         if (prev >= 0) idx.push(prev, prev + 1, b, b, prev + 1, b + 1);
@@ -147,6 +148,7 @@ export class Scene3D {
       }
     }
     const set = (o, a, i, t) => { o.geometry.dispose(); const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); if (i) { q.setIndex(i); const nn = new Float32Array(a.length); for (let j = 2; j < nn.length; j += 3) nn[j] = 1; q.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); if (t) q.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); } o.geometry = q; };
+    const gap = Math.ceil(all.length / 40); this.probe = all.filter((_, i) => i % gap === 0);
     set(this.track, pos, idx, uv); set(this.rails, rp, ri); set(this.wire, wire);
     this.poles.count = this.arms.count = np; this.poles.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = true;
   }
@@ -158,7 +160,18 @@ export class Scene3D {
   initTrees() {
     const g = treeGeometries(), mat = this.spill.tinted(new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.trees = Object.values(g).map(q => { const m = new THREE.InstancedMesh(q, mat, TREES); m.count = 0; m.frustumCulled = false; this.scenery.add(m); return m; });
-    this.mask = document.createElement('canvas'); this.mask.width = this.mask.height = 512;
+    this.areas = new Map(); this.mask = document.createElement('canvas'); this.mask.width = this.mask.height = 512;
+  }
+  /** Kerää kartan aineisto talteen ruuduittain: kartta antaa vain juuri nyt näkyvät ruudut, ja metsä katoaisi kameran kääntyessä. Palauttaa, tuliko uutta. */
+  collectAreas() {
+    const fresh = new Map();
+    for (const layer of ['landuse', 'landcover', 'water', 'waterway', 'building', 'transportation']) for (const f of this.map.querySourceFeatures('omt', { sourceLayer: layer })) {
+      if (f._z !== AREA_ZOOM) continue; const k = f._x + '/' + f._y; if (this.areas.has(k)) continue;
+      if (!fresh.has(k)) fresh.set(k, {}); (fresh.get(k)[layer] ||= []).push({ cls: f.properties.class, type: f.geometry.type, coordinates: f.geometry.coordinates });
+    }
+    for (const [k, v] of fresh) this.areas.set(k, v);
+    for (const k of this.areas.keys()) { if (this.areas.size <= 40) break; this.areas.delete(k); }
+    return fresh.size > 0;
   }
   /** Puut kylvetään karttatiilien metsäalueille maskin avulla; tiet, radat, vedet ja talot jäävät vapaiksi. */
   buildTrees(lon, lat) {
@@ -166,18 +179,20 @@ export class Scene3D {
     const S = 512, R = R_TREES, k = S / (2 * R), [cx, cy] = this.local(lon, lat), x = this.mask.getContext('2d', { willReadFrequently: true });
     x.fillStyle = '#000'; x.fillRect(0, 0, S, S); x.lineCap = 'round'; x.lineJoin = 'round';
     const P = c => { const p = this.local(c[0], c[1]); return [(p[0] - cx + R) * k, (R - (p[1] - cy)) * k]; };
+    const n14 = 2 ** AREA_ZOOM, mid = MercatorCoordinate.fromLngLat([lon, lat]), pad = R * this.o.k * n14, tiles = [];
+    for (const [q, v] of this.areas) { const [tx, ty] = q.split('/').map(Number), fx = mid.x * n14, fy = mid.y * n14; if (fx > tx - pad && fx < tx + 1 + pad && fy > ty - pad && fy < ty + 1 + pad) tiles.push(v); }
     const draw = (layer, filter, color, width) => {
-      for (const f of this.map.querySourceFeatures('omt', { sourceLayer: layer })) {
-        if (filter && !filter(f.properties)) continue;
-        const t = f.geometry.type, c = f.geometry.coordinates, rings = t === 'Polygon' ? c : t === 'MultiPolygon' ? c.flat() : t === 'LineString' ? [c] : t === 'MultiLineString' ? c : [];
+      for (const v of tiles) for (const f of v[layer] || []) {
+        if (filter && !filter(f.cls)) continue;
+        const t = f.type, c = f.coordinates, rings = t === 'Polygon' ? c : t === 'MultiPolygon' ? c.flat() : t === 'LineString' ? [c] : t === 'MultiLineString' ? c : [];
         x.beginPath(); for (const r of rings) { r.forEach((q, i) => { const [a, b] = P(q); i ? x.lineTo(a, b) : x.moveTo(a, b); }); }
         if (width) { x.strokeStyle = color; x.lineWidth = width * k; x.stroke(); } else { x.fillStyle = color; x.fill('evenodd'); }
       }
     };
-    draw('landuse', p => p.class === 'residential' || p.class === 'cemetery', '#260000');
-    draw('landcover', p => p.class === 'grass' , '#140000'); draw('landcover', p => p.class === 'wood', '#ff0000'); draw('landcover', p => p.class === 'farmland', '#000');
+    draw('landuse', c => c === 'residential' || c === 'cemetery', '#260000');
+    draw('landcover', c => c === 'grass' , '#140000'); draw('landcover', c => c === 'wood', '#ff0000'); draw('landcover', c => c === 'farmland', '#000');
     draw('water', null, '#000'); draw('waterway', null, '#000', 8); draw('building', null, '#000'); draw('building', null, '#000', 5);
-    draw('transportation', p => p.class !== 'path' && p.class !== 'rail', '#000', 15); draw('transportation', p => p.class === 'path', '#000', 5); draw('transportation', p => p.class === 'rail', '#000', 19);
+    draw('transportation', c => c !== 'path' && c !== 'rail', '#000', 15); draw('transportation', c => c === 'path', '#000', 5); draw('transportation', c => c === 'rail', '#000', 19);
     const d = x.getImageData(0, 0, S, S).data, step = 8.5, n = [0, 0, 0], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), Sc = new THREE.Vector3();
     const hash = (a, b) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
     // Ruudukko on sidottu maailmaan, joten puut eivät siirry kun alue rakennetaan uudelleen.
@@ -194,10 +209,23 @@ export class Scene3D {
 
   /** Siirrä paikallista origoa ja rakenna lähiympäristö tarvittaessa. */
   updateScenery(lon, lat, zoom, force) {
-    if (dist(lon, lat, this.o.lon, this.o.lat) > 4000) { this.setOrigin(lon, lat); force = true; }
-    const on = zoom > 15; this.scenery.visible = on; if (!on || !this.trees) return;
-    if (force || !this.at || dist(lon, lat, ...this.at) > 220) { this.at = [lon, lat]; if (force) this.spill.reset(); this.buildTrack(lon, lat); this.buildTrees(lon, lat); }
+    const moved = dist(lon, lat, this.o.lon, this.o.lat) > 4000; if (moved) this.setOrigin(lon, lat);
+    const on = zoom > 15; this.scenery.visible = on; if (!on || !this.trees) { if (moved) this.at = null; return; }
+    if (!this.graph) return; // rataverkko on vielä latautumassa
+    // Juuri ladattu ruutu ei ole aina heti luettavissa, joten sitä kysytään hetken ajan uudelleen.
+    const now = performance.now(), fresh = now < this.areasUntil && now - this.asked > 400 && (this.asked = now, this.collectAreas());
+    if (moved || force || !this.at || dist(lon, lat, ...this.at) > 220) { this.at = [lon, lat]; this.spill.reset(); this.buildTrack(lon, lat); this.buildTrees(lon, lat); }
+    else if (fresh) this.buildTrees(...this.at);
+    if (fresh && this.areasUntil === Infinity) this.areasUntil = now + 2000;
   }
+  /** Nosta rata ja puut maanpinnan mukaan heti, kun tarkemmat korkeudet latautuvat. Muuten ne jäisivät hetkeksi maan alle. */
+  settle() {
+    if (!this.at || !this.scenery.visible) return; const d = this.sink(); if (d < .1) return;
+    this.spill.reset(); this.buildTrack(...this.at); if (d < .4) return;
+    for (const t of this.trees) { const m = t.instanceMatrix.array; for (let i = 0; i < t.count; i++) { const q = this.unlocal(m[i * 16 + 12], m[i * 16 + 13]); m[i * 16 + 14] = this.ground(q[0], q[1]) - .2; } t.instanceMatrix.needsUpdate = true; }
+  }
+  /** Paljonko maanpinta on siirtynyt radan rakentamisen jälkeen (m). */
+  sink() { let d = 0; for (const [lon, lat, z] of this.probe) d = Math.max(d, Math.abs(this.ground(lon, lat) - z)); return d; }
 
   render(gl, args) {
     const m = args.defaultProjectionData?.mainMatrix || args.modelViewProjectionMatrix, { x, y, k } = this.o;

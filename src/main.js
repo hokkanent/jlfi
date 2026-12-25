@@ -2,6 +2,7 @@ import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css'; import
 import 'maplibre-gl/dist/maplibre-gl.css'; import './style.css';
 import { Map as MapGL, LngLat, AttributionControl, setWorkerUrl, addProtocol } from 'maplibre-gl';
 import { photoProtocol, follow } from './photo.js';
+import { heightProtocol, prefetchHeights } from './heights.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { mapStyle, applyEnvironment } from './mapstyle.js';
 import { environment, sunMoment } from './env.js';
@@ -13,7 +14,7 @@ import { createUI } from './ui.js';
 import { trainHash, parseHash, notRunning } from './share.js';
 import { clamp, angleDiff, dist } from './geo.js';
 
-setWorkerUrl(workerUrl); addProtocol('photo', photoProtocol);
+setWorkerUrl(workerUrl); addProtocol('photo', photoProtocol); addProtocol('maasto', heightProtocol);
 const $ = q => document.querySelector(q);
 const phone = matchMedia('(pointer:coarse)').matches;
 const saved = JSON.parse(localStorage.getItem('raidelintu') || '{}');
@@ -201,10 +202,11 @@ function drawLabels(list, zoom) {
 }
 let aheadAt = 0;
 function loadAhead(t, now) {
-  if (!opt.photo || now - aheadAt < 1000) return; aheadAt = now;
+  if (now - aheadAt < 1000) return; aheadAt = now;
   // Matka vastaa noin 15 sekunnin ajoa. Reitti tunnetaan enintään 700 m viimeisen havainnon ohi.
   const m = t.motion, end = m.path.at(-1)?.[2]; if (end === undefined || m.disp === null) return;
-  const reach = clamp(t.speed / 3.6 * 15, 300, 900), known = [], soon = [];
+  if (opt.terrain) prefetchHeights([0, 700, 1500].map(d => m.at(Math.min(m.disp + d, end))).filter(Boolean));
+  if (!opt.photo) return; const reach = clamp(t.speed / 3.6 * 15, 300, 900), known = [], soon = [];
   for (let d = -400; d < end - m.disp + 50; d += 50) {
     let p = m.at(Math.min(m.disp + d, end)); if (!p) continue;
     if (state.view === 'window') p = offset(p[0], p[1], p[2] + 90, 60); // ikkunasta näkyy vain oikea puoli
@@ -234,7 +236,7 @@ function frame(now) {
   }
   const was = busy; scene.placeTrains(solid); busy = solid.length > 0 || !!state.ride;
   if (state.ride) { rideCamera(state.ride, dt); loadAhead(state.ride, now); ui.hud(); }
-  if (near) { const q = map.getCenter(); if (now - sceneryAt > 250) { sceneryAt = now; scene.updateScenery(...(state.ride ? state.ride.p : [q.lng, q.lat]), map.getZoom()); } if (busy || was) map.triggerRepaint(); }
+  if (near) { const q = map.getCenter(); if (now - sceneryAt > 250) { sceneryAt = now; const p = state.ride?.p || [q.lng, q.lat]; scene.updateScenery(p[0], p[1], map.getZoom()); } scene.settle(); if (busy || was) map.triggerRepaint(); }
   drawLabels(list, map.getZoom());
 }
 let sT; const refreshScenery = f => { clearTimeout(sT); sT = setTimeout(() => { const c = state.ride?.p || map.getCenter().toArray(); scene.updateScenery(c[0], c[1], map.getZoom(), f); map.triggerRepaint(); }, 350); };
@@ -258,12 +260,17 @@ $('#tilt').onclick = () => map.easeTo({ pitch: map.getPitch() > 20 ? 0 : 60 });
 $('#compass').onclick = () => map.easeTo({ bearing: 0 });
 $('#locate').onclick = () => navigator.geolocation?.getCurrentPosition(p => map.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 13.5, pitch: 50 }), () => ui.toast('Sijaintia ei saatu. Salli sijainti selaimen asetuksista.'), { timeout: 8000 });
 map.on('moveend', () => { updateLight(); if (!state.ride) sharpen(follow(null)); }); map.on('zoom', () => map.getSource('dem') && updateTerrain()); setInterval(updateLight, 30e3);
-map.on('sourcedata', e => { if (e.isSourceLoaded && (e.sourceId === 'dem' || e.sourceId === 'omt') && e.tile && map.getZoom() > 15) refreshScenery(true); });
+map.on('sourcedata', e => { if (e.isSourceLoaded && e.sourceId === 'omt' && e.tile) { scene.areasUntil = performance.now() + 2000; if (map.getZoom() > 15) map.triggerRepaint(); } });
 map.on('pitchend', () => ui.count()); $('#tilt').textContent = '3D';
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); if (state.ride) wakeLock(); } });
 
 const styleReady = new Promise(r => map.once('style.load', r));
-const railsReady = fetch(import.meta.env.BASE_URL + 'data/rails.bin').then(r => r.arrayBuffer()).then(b => { state.graph = scene.graph = new RailGraph(decodeRails(new Uint8Array(b))); });
+// Rataverkkoa yritetään uudelleen, kunnes se latautuu: ilman sitä raiteet ja junat eivät näy.
+const loadRails = async (wait = 1000) => {
+  try { const r = await fetch(import.meta.env.BASE_URL + 'data/rails.bin'); if (!r.ok) throw new Error('Rataverkko ' + r.status); return await r.arrayBuffer(); }
+  catch (e) { console.warn(e); await new Promise(ok => setTimeout(ok, wait)); return loadRails(Math.min(wait * 2, 15000)); }
+};
+const railsReady = loadRails().then(b => { state.graph = scene.graph = new RailGraph(decodeRails(new Uint8Array(b))); });
 const down = () => { if (Date.now() - okAt > 20e3) ui.offline(); };
 styleReady.then(() => { map.addLayer(scene); applyOptions(); });
 Promise.all([styleReady, railsReady]).then(() => map.getSource('rails').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: state.graph.edges.filter(e => e.len > 250).map(e => e.pts) } }] }));
