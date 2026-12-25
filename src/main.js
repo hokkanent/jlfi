@@ -11,7 +11,7 @@ import { Scene3D } from './scene.js';
 import { RailGraph } from './railgraph.js'; import { decodeRails } from './railcodec.js'; import { Motion } from './motion.js';
 import { consist, carLength } from './models.js';
 import { fetchLocations, fetchStations, fetchTrains, fetchTrainsById, currentUnits } from './data.js';
-import { createUI } from './ui.js';
+import { createUI, LOW } from './ui.js';
 import { trainHash, parseHash, notRunning } from './share.js';
 import { clamp, angleDiff, dist } from './geo.js';
 
@@ -143,13 +143,12 @@ export function startRide(t) {
   // Junakortin jättämä reunus nostaisi horisontin ruudun yläreunaan.
   map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }); map.setMaxPitch(110);
   map.setCenterClampedToGround(false); document.body.classList.add('riding'); location.replace(trainHash(t)); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].disable();
-  ui.ride(); wakeLock();
+  ui.ride();
 }
 export function stopRide() {
   if (!state.ride) return; const t = state.ride; state.ride = null; sharpen(follow(null)); setLens('chase'); watchTilt(); map.setMaxPitch(MAX_PITCH); document.body.classList.remove('riding'); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].enable();
-  ui.ride(); lock?.release?.(); lock = null; const p = t.motion.at(t.motion.disp ?? 0); if (p) map.easeTo({ center: [p[0], p[1]], zoom: 16, pitch: 60, elevation: scene.ground(p[0], p[1]), padding: pad(), duration: 900 }); map.once('moveend', () => state.ride || map.setCenterClampedToGround(true));
+  ui.ride(); const p = t.motion.at(t.motion.disp ?? 0); if (p) map.easeTo({ center: [p[0], p[1]], zoom: 16, pitch: 60, elevation: scene.ground(p[0], p[1]), padding: pad(), duration: 900 }); map.once('moveend', () => state.ride || map.setCenterClampedToGround(true));
 }
-let lock = null; const wakeLock = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* ei tuettu */ } };
 const offset = (lon, lat, brg, d) => { const a = brg * Math.PI / 180, q = scene.local(lon, lat); return scene.unlocal(q[0] + Math.sin(a) * d, q[1] + Math.cos(a) * d); };
 function rideCamera(t, dt) {
   const m = t.motion, s = m.disp; if (s === null || s === undefined) return;
@@ -265,7 +264,7 @@ let sT; const refreshScenery = f => { clearTimeout(sT); sT = setTimeout(() => { 
 
 // ---------- käyttöliittymä ----------
 const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars, toggleTilt, tiltSupported });
-function pad() { const s = $('#sheet'); return innerWidth < 760 && !s.hidden ? { bottom: Math.min(s.offsetHeight, innerHeight * .62) } : { bottom: 0 }; }
+function pad() { const s = $('#sheet'); if (LOW.matches) return { left: s.offsetWidth, bottom: 0 }; return { left: 0, bottom: innerWidth < 760 && !s.hidden ? Math.min(s.offsetHeight, innerHeight * .62) : 0 }; }
 function flyToTrain(t) { const p = t.p || t.motion.at(t.motion.disp || 0); if (p) map.flyTo({ center: [p[0], p[1]], zoom: Math.max(14.8, map.getZoom()), pitch: 55, padding: pad(), duration: 1800 }); }
 function flyToStation(s) { map.flyTo({ center: [s.lon, s.lat], zoom: Math.max(14.6, Math.min(16.5, map.getZoom())), pitch: 55, padding: pad(), duration: 1800 }); }
 map.on('click', e => {
@@ -284,7 +283,7 @@ $('#locate').onclick = () => navigator.geolocation?.getCurrentPosition(p => map.
 map.on('moveend', () => { updateLight(); if (!state.ride) sharpen(follow(null)); }); map.on('zoom', () => map.getSource('dem') && updateTerrain()); setInterval(updateLight, 30e3);
 map.on('sourcedata', e => { if (e.isSourceLoaded && e.sourceId === 'omt' && e.tile) { scene.areasUntil = performance.now() + 2000; if (map.getZoom() > 15) map.triggerRepaint(); } });
 map.on('pitchend', () => ui.count()); $('#tilt').textContent = '3D';
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); if (state.ride) wakeLock(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) last = performance.now(); });
 
 const styleReady = new Promise(r => map.once('style.load', r));
 // Rataverkkoa yritetään uudelleen, kunnes se latautuu: ilman sitä raiteet ja junat eivät näy.

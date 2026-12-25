@@ -16,6 +16,7 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 
 - **Seurata junia.** Kauko-, lähi- ja tavarajunat sekä vaihtotyöt näkyvät sitä mukaa kuin niistä saadaan sijainti. Vihreä on kaukojuna, violetti lähijuna ja harmaa muu juna. Keltainen reunus kertoo vähintään viiden minuutin myöhästymisestä.
 - **Nousta kyytiin.** Junaa voi seurata ulkoa, ohjaamosta tai ikkunapaikalta. Ulkoa katsottaessa vetäminen kiertää kameraa ja nipistys tai rulla muuttaa etäisyyttä. Ohjaamossa ja ikkunapaikalla vetäminen kääntää katsetta rajatusti, puhelimella halutessa myös laitteen kallistaminen, ja ikkunan reunat tulevat näkyviin.
+- **Kääntää puhelimen vaakaan.** Painikkeet siirtyvät ruudun reunoille ja häipyvät hetken päästä; napautus tuo ne takaisin. Koko ruudun painike piilottaa myös junan tiedot ja pitää näytön päällä.
 - **Katsoa junan tiedot.** Reitti, pysähdykset, raiteet, nopeus, myöhästyminen ja kokoonpano.
 - **Katsoa aseman lähdöt.** Napauta asemaa tai hae se nimellä.
 - **Vaihtaa näkymää.** Valo seuraa oikeaa aurinkoa, tai sen voi asettaa aamuksi, päiväksi, illaksi tai yöksi. Ilmakuvat, maaston muodot, puut ja rakennukset saa pois päältä.
@@ -79,6 +80,7 @@ Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä
 | `src/scene.js` | 3D-kerros: junat, kiskot, ajolangat, puut ja valot |
 | `src/tilt.js` | Puhelimen kallistus katseen kääntönä |
 | `src/interior.js` | Ohjaamon ja ikkunan reunat |
+| `src/full.js` | Koko ruudun tila |
 | `src/spill.js` | Matkustamon ikkunoista maastoon lankeava valo |
 | `src/mapstyle.js` | Pohjakartan ulkoasu |
 | `src/env.js` | Värit ja valo auringon korkeudesta |
