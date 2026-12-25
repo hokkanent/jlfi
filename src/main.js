@@ -6,9 +6,9 @@ import { followTilt, requestTilt, tiltSupported } from './tilt.js';
 import { heightProtocol, prefetchHeights } from './heights.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { mapStyle, applyEnvironment, LABELS } from './mapstyle.js';
-import { environment, sunMoment, weathered } from './env.js';
+import { environment, sunMoment, weathered, snowy } from './env.js';
 import { moonAt } from './sky.js';
-import { fetchWeather, weatherAt, describe, CLEAR } from './weather.js';
+import { fetchWeather, weatherAt, describe, snowCover, CLEAR } from './weather.js';
 import { Scene3D } from './scene.js';
 import { RailGraph } from './railgraph.js'; import { decodeRails } from './railcodec.js'; import { Motion } from './motion.js';
 import { consist, carLength } from './models.js';
@@ -63,10 +63,10 @@ const close = () => !!state.ride || map.getZoom() > 11;
 function updateLight(force) {
   const now = performance.now(); if (!force && now - skyAt < 1000) return; skyAt = now; // kyydissä kamera liikkuu joka kuvassa
   const c = map.getCenter(), date = simDate(), fresh = stations && Date.now() - weatherOk < 60 * 60e3; weather = opt.weather && fresh && close() ? weatherAt(stations, c.lng, c.lat) : CLEAR;
-  env = weathered(environment(date, c.lat, c.lng), weather); env.moon = opt.sky ? { ...moonAt(date, c.lat, c.lng), clear: 1 - .9 * weather.cloud } : null;
+  env = snowy(weathered(environment(date, c.lat, c.lng), weather), snowCover(weather.depth)); env.moon = opt.sky ? { ...moonAt(date, c.lat, c.lng), clear: 1 - .9 * weather.cloud } : null;
   scene.sky.update(date, c.lat, c.lng, env, Math.max(weather.cloud, weather.fog), opt.sky); scene.precip.set(weather, env);
-  const m = env.moon, k = [env.alt.toFixed(0), env.az / 6 | 0, m && env.lamp > .9 ? `${m.alt / 3 | 0} ${m.az / 6 | 0}` : '', weather.cloud.toFixed(1), weather.fog.toFixed(1)].join('|'); if (!force && k === envKey) return; envKey = k;
-  applyEnvironment(map, env, opt.photo); scene.setEnvironment(env); map.triggerRepaint();
+  const m = env.moon, k = [env.alt.toFixed(0), env.az / 6 | 0, m && env.lamp > .9 ? `${m.alt / 3 | 0} ${m.az / 6 | 0}` : '', weather.cloud.toFixed(1), weather.fog.toFixed(1), env.snow.toFixed(1)].join('|'); if (!force && k === envKey) return; envKey = k;
+  applyEnvironment(map, env, opt.photo); map.setLayoutProperty('roof', 'visibility', opt.buildings && env.snow > .25 ? 'visible' : 'none'); scene.setEnvironment(env); map.triggerRepaint();
 }
 scene.sky.onload = () => map.triggerRepaint();
 /** Havainnot päivittyvät 10 minuutin välein. Vanhaa säätä näytetään enintään tunti, jos palvelu ei vastaa. */
