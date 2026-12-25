@@ -40,6 +40,7 @@ fieldset { border:0; padding:0; margin:0 0 18px; } legend { font-size:14px; colo
 .src { font-size:14px; color:var(--dim); } .src a { color:var(--txt); }
 .msg { color:var(--dim); padding:14px 0; }
 #ride { position:fixed; left:12px; right:12px; bottom:calc(12px + var(--sb)); background:var(--ink); border-radius:16px; padding:12px 14px; }
+#ride .tilt { position:absolute; right:0; bottom:calc(100% + 8px); background:rgb(16 32 28 / .5); color:var(--dim); } #ride .tilt[aria-pressed=true] { background:var(--ink); color:var(--vrt); }
 #ride .r1 { display:flex; gap:12px; align-items:center; } #ride .nxt { flex:1; min-width:0; } #ride .nxt b { display:block; font-weight:600; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #ride .nxt span { font-size:14px; color:var(--dim); }
 #ride .spd { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; text-align:right; } #ride .spd small { font-size:13px; font-weight:500; color:var(--dim); margin-left:3px; }
 #ride .r2 { display:flex; gap:8px; margin-top:12px; } #ride .seg { flex:1; min-width:0; } #ride .seg button { flex:1 1 auto; padding:0 2px; } #ride .share { flex:none; width:48px; height:48px; background:var(--ink2); } #ride .share:active { background:var(--line); } #ride .off { flex:none; min-height:48px; padding:0 12px; border-radius:10px; background:var(--ink2); font-weight:600; font-size:15px; }

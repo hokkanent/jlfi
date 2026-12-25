@@ -166,11 +166,12 @@ export class Scene3D {
   collectAreas() {
     const fresh = new Map();
     for (const layer of ['landuse', 'landcover', 'water', 'waterway', 'building', 'transportation']) for (const f of this.map.querySourceFeatures('omt', { sourceLayer: layer })) {
-      if (f._z !== AREA_ZOOM) continue; const k = f._x + '/' + f._y; if (this.areas.has(k)) continue;
+      // Läheltä katsottaessa kartta pilkkoo ruudut osiin (z 15–); osat kelpaavat, kunnes kokonainen ruutu on saatu.
+      const d = f._z - AREA_ZOOM; if (d < 0) continue; const k = f._z + '/' + f._x + '/' + f._y; if (this.areas.has(k) || (d && this.areas.has(`${AREA_ZOOM}/${f._x >> d}/${f._y >> d}`))) continue;
       if (!fresh.has(k)) fresh.set(k, {}); (fresh.get(k)[layer] ||= []).push({ cls: f.properties.class, type: f.geometry.type, coordinates: f.geometry.coordinates });
     }
     for (const [k, v] of fresh) this.areas.set(k, v);
-    for (const k of this.areas.keys()) { if (this.areas.size <= 40) break; this.areas.delete(k); }
+    for (const k of this.areas.keys()) { if (this.areas.size <= 200) break; this.areas.delete(k); }
     return fresh.size > 0;
   }
   /** Puut kylvetään karttatiilien metsäalueille maskin avulla; tiet, radat, vedet ja talot jäävät vapaiksi. */
@@ -179,8 +180,8 @@ export class Scene3D {
     const S = 512, R = R_TREES, k = S / (2 * R), [cx, cy] = this.local(lon, lat), x = this.mask.getContext('2d', { willReadFrequently: true });
     x.fillStyle = '#000'; x.fillRect(0, 0, S, S); x.lineCap = 'round'; x.lineJoin = 'round';
     const P = c => { const p = this.local(c[0], c[1]); return [(p[0] - cx + R) * k, (R - (p[1] - cy)) * k]; };
-    const n14 = 2 ** AREA_ZOOM, mid = MercatorCoordinate.fromLngLat([lon, lat]), pad = R * this.o.k * n14, tiles = [];
-    for (const [q, v] of this.areas) { const [tx, ty] = q.split('/').map(Number), fx = mid.x * n14, fy = mid.y * n14; if (fx > tx - pad && fx < tx + 1 + pad && fy > ty - pad && fy < ty + 1 + pad) tiles.push(v); }
+    const mid = MercatorCoordinate.fromLngLat([lon, lat]), tiles = [];
+    for (const [q, v] of this.areas) { const [z, tx, ty] = q.split('/').map(Number), n = 2 ** z, fx = mid.x * n, fy = mid.y * n, pad = R * this.o.k * n; if (fx > tx - pad && fx < tx + 1 + pad && fy > ty - pad && fy < ty + 1 + pad) tiles.push(v); }
     const draw = (layer, filter, color, width) => {
       for (const v of tiles) for (const f of v[layer] || []) {
         if (filter && !filter(f.cls)) continue;

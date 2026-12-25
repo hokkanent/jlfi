@@ -2,6 +2,7 @@ import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css'; import
 import 'maplibre-gl/dist/maplibre-gl.css'; import './style.css';
 import { Map as MapGL, LngLat, AttributionControl, setWorkerUrl, addProtocol } from 'maplibre-gl';
 import { photoProtocol, follow } from './photo.js';
+import { followTilt, requestTilt, tiltSupported } from './tilt.js';
 import { heightProtocol, prefetchHeights } from './heights.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { mapStyle, applyEnvironment } from './mapstyle.js';
@@ -19,7 +20,7 @@ const $ = q => document.querySelector(q);
 const phone = matchMedia('(pointer:coarse)').matches;
 const saved = JSON.parse(localStorage.getItem('raidelintu') || '{}');
 export const state = {
-  trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0,
+  trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0, tilt: false,
   opt: { light: 'nyt', trees: true, terrain: true, buildings: true, photo: true, cat: 'kaikki', late: false, ...saved },
 };
 const opt = state.opt, save = () => localStorage.setItem('raidelintu', JSON.stringify(opt));
@@ -114,9 +115,18 @@ const every = (fn, ms, onErr) => { const run = async () => { if (!document.hidde
 const orbit = { yaw: 24, pitch: 70, d: 120 }; let camBrg = null;
 // Paikaltaan katsottavat näkymät: katseen lepoasento (junan kulkusuunnasta, pystysuora = 90), kuvakulma pysty- ja vaakaruudulla, kääntövara.
 const SEAT = { cab: { yaw: 0, pitch: 84, fov: [50, 42], turn: 28 }, window: { yaw: 78, pitch: 86, fov: [62, 46], turn: 26 } }, TILT = 9;
-const look = { yaw: 0, pitch: 0 }; let lens = null;
+// Vetäminen kääntää katsetta heti, puhelimen kallistus tavoitetta (aim), jota katse seuraa tasaisesti ilman käden tärinää.
+const look = { yaw: 0, pitch: 0 }, aim = { yaw: 0, pitch: 0 }, TILT_GAIN = 1.3; let lens = null;
+const aimBy = (yaw, pitch, turn) => { aim.yaw = clamp(aim.yaw + yaw, -turn, turn); aim.pitch = clamp(aim.pitch + pitch, -TILT, TILT); };
+const watchTilt = () => { const seat = state.ride && SEAT[state.view]; followTilt(state.tilt && seat ? (yaw, pitch) => aimBy(yaw * TILT_GAIN, pitch, seat.turn) : null); };
+/** Kallistelu päälle tai pois. Kutsutaan painalluksesta, koska iOS kysyy luvan vain silloin. */
+async function toggleTilt() {
+  const answer = state.tilt ? 'off' : await requestTilt(); state.tilt = opt.tilt = answer === 'granted'; save(); watchTilt(); return answer;
+}
+// Aiempi valinta palautetaan vain, jos lupa on yhä voimassa: ilman painallusta selain ei kysy mitään.
+if (opt.tilt && tiltSupported()) requestTilt().then(a => { if (a === 'granted') { state.tilt = true; watchTilt(); ui.ride(); } });
 function setLens(view) {
-  if (lens === view) return; lens = view; look.yaw = look.pitch = 0;
+  if (lens === view) return; lens = view; look.yaw = look.pitch = aim.yaw = aim.pitch = 0; watchTilt();
   if (!SEAT[view]) { map.setVerticalFieldOfView(FOV); scene.interior.set(null); }
 }
 export function startRide(t) {
@@ -127,7 +137,7 @@ export function startRide(t) {
   ui.ride(); wakeLock();
 }
 export function stopRide() {
-  if (!state.ride) return; const t = state.ride; state.ride = null; sharpen(follow(null)); setLens('chase'); map.setMaxPitch(MAX_PITCH); document.body.classList.remove('riding'); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].enable();
+  if (!state.ride) return; const t = state.ride; state.ride = null; sharpen(follow(null)); setLens('chase'); watchTilt(); map.setMaxPitch(MAX_PITCH); document.body.classList.remove('riding'); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].enable();
   ui.ride(); lock?.release?.(); lock = null; const p = t.motion.at(t.motion.disp ?? 0); if (p) map.easeTo({ center: [p[0], p[1]], zoom: 16, pitch: 60, elevation: scene.ground(p[0], p[1]), padding: pad(), duration: 900 }); map.once('moveend', () => state.ride || map.setCenterClampedToGround(true));
 }
 let lock = null; const wakeLock = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* ei tuettu */ } };
@@ -140,6 +150,9 @@ function rideCamera(t, dt) {
   setLens(state.view); const seat = SEAT[state.view];
   if (seat) {
     map.setVerticalFieldOfView(seat.fov[innerWidth > innerHeight ? 1 : 0]); scene.interior.set(state.view, look);
+    const ease = 1 - Math.exp(-dt * 10), rest = Math.exp(-dt / 40); // kallistuksen lähtökohta seuraa hitaasti käden uutta asentoa
+    if (state.tilt) { aim.yaw *= rest; aim.pitch *= rest; }
+    look.yaw += (aim.yaw - look.yaw) * ease; look.pitch += (aim.pitch - look.pitch) * ease;
     const pitch = seat.pitch + look.pitch;
     if (state.view === 'cab') { const q = m.at(s + 1.5); c = [q, t.z + 3.1, camBrg + look.yaw, pitch]; }
     else { const q = m.at(s - Math.min(t.length * .4, 60)), o = offset(q[0], q[1], q[2] + 90, 2.1); c = [o, t.z + 2.9, q[2] + seat.yaw + look.yaw, pitch]; }
@@ -162,7 +175,7 @@ function rideCamera(t, dt) {
     const seat = SEAT[state.view];
     if (seat) { // maisema seuraa sormea
       if (pts.size > 1) return; const k = map.getVerticalFieldOfView() / innerHeight;
-      look.yaw = clamp(look.yaw - dx * k * 1.3, -seat.turn, seat.turn); look.pitch = clamp(look.pitch + dy * k, -TILT, TILT); return;
+      aimBy(-dx * k * 1.3, dy * k, seat.turn); look.yaw = aim.yaw; look.pitch = aim.pitch; return;
     }
     if (pts.size === 1) { orbit.yaw = (orbit.yaw + dx * .35) % 360; orbit.pitch = clamp(orbit.pitch - dy * .2, 15, 84); }
     else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) orbit.d = clamp(orbit.d * pinch / d, 18, 700); pinch = d; }
@@ -242,7 +255,7 @@ function frame(now) {
 let sT; const refreshScenery = f => { clearTimeout(sT); sT = setTimeout(() => { const c = state.ride?.p || map.getCenter().toArray(); scene.updateScenery(c[0], c[1], map.getZoom(), f); map.triggerRepaint(); }, 350); };
 
 // ---------- käyttöliittymä ----------
-const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars });
+const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars, toggleTilt, tiltSupported });
 function pad() { const s = $('#sheet'); return innerWidth < 760 && !s.hidden ? { bottom: Math.min(s.offsetHeight, innerHeight * .62) } : { bottom: 0 }; }
 function flyToTrain(t) { const p = t.p || t.motion.at(t.motion.disp || 0); if (p) map.flyTo({ center: [p[0], p[1]], zoom: Math.max(14.8, map.getZoom()), pitch: 55, padding: pad(), duration: 1800 }); }
 function flyToStation(s) { map.flyTo({ center: [s.lon, s.lat], zoom: Math.max(14.6, Math.min(16.5, map.getZoom())), pitch: 55, padding: pad(), duration: 1800 }); }

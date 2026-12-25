@@ -5,6 +5,7 @@ const hm = t => new Date(t).toLocaleTimeString('fi-FI', { hour: '2-digit', minut
 const UNIT = { sm3end: 'Pendolino (Sm3)', sm6end: 'Sm6', sm5end: 'Flirt (Sm5)', sm7end: 'Flirt (Sm7)', sm4: 'Sm4', sm2: 'Sm1/Sm2', dm12: 'Kiskobussi (Dm12)', sr1: 'Sr1-veturi', sr2: 'Sr2-veturi', sr3: 'Sr3 Vectron', diesel: 'Dieselveturi' };
 
 const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3M7.8 7 12 2.8 16.2 7M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
+const TILT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(14 12 12)"/><path d="M4.5 7.5A9 9 0 0 0 3 14M19.5 16.5A9 9 0 0 0 21 10"/></svg>';
 const CHECK = '<svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19.5 7"/></svg>';
 
 export function createUI(app, act) {
@@ -74,10 +75,14 @@ export function createUI(app, act) {
 
   function rideUI() {
     const t = state.ride; ride.hidden = !t; if (!t) { ride.innerHTML = ''; return; }
-    ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Takaa'], ['cab', 'Ohjaamo'], ['window', 'Ikkuna']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="ic share" aria-label="Jaa juna">${SHARE}</button><button class="off">Poistu</button></div>`;
+    ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Takaa'], ['cab', 'Ohjaamo'], ['window', 'Ikkuna']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="ic share" aria-label="Jaa juna">${SHARE}</button><button class="off">Poistu</button></div>${act.tiltSupported() ? `<button class="ic tilt" aria-label="Käännä katsetta puhelinta kallistamalla" aria-pressed="${state.tilt}" ${state.view === 'chase' ? 'hidden' : ''}>${TILT}</button>` : ''}`;
+    const tilt = ride.querySelector('.tilt'); if (tilt) tilt.onclick = async () => {
+      const a = await act.toggleTilt(); tilt.setAttribute('aria-pressed', state.tilt);
+      if (a === 'granted') toast('Kallista puhelinta, niin katse kääntyy.'); else if (a !== 'off') toast('Liiketunnistin ei ole käytössä. Sulje selain kokonaan ja avaa se uudelleen, niin lupaa voi pyytää uudestaan.');
+    };
     ride.querySelector('.share').onclick = e => share(t, e.currentTarget);
     ride.querySelector('.off').onclick = () => { act.stopRide(); train(t); };
-    ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); })); hudAt = 0; hud();
+    ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; if (tilt) tilt.hidden = state.view === 'chase'; ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); })); hudAt = 0; hud();
   }
   /** Puhelimen oma jakovalikko; jos sitä ei ole, linkki kopioidaan. */
   async function share(t, btn) {
