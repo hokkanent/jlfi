@@ -5,7 +5,7 @@ import { photoProtocol, follow } from './photo.js';
 import { followTilt, requestTilt, tiltSupported } from './tilt.js';
 import { heightProtocol, prefetchHeights } from './heights.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { mapStyle, applyEnvironment } from './mapstyle.js';
+import { mapStyle, applyEnvironment, LABELS } from './mapstyle.js';
 import { environment, sunMoment } from './env.js';
 import { Scene3D } from './scene.js';
 import { RailGraph } from './railgraph.js'; import { decodeRails } from './railcodec.js'; import { Motion } from './motion.js';
@@ -294,7 +294,7 @@ const loadRails = async (wait = 1000) => {
 };
 const railsReady = loadRails().then(b => { state.graph = scene.graph = new RailGraph(decodeRails(new Uint8Array(b))); });
 const down = () => { if (Date.now() - okAt > 20e3) ui.offline(); };
-styleReady.then(() => { map.addLayer(scene); applyOptions(); });
+styleReady.then(() => { map.addLayer(scene, LABELS); applyOptions(); });
 Promise.all([styleReady, railsReady]).then(() => map.getSource('rails').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: state.graph.edges.filter(e => e.len > 250).map(e => e.pts) } }] }));
 (async () => {
   const st = fetchStations().then(m => { state.stations = m; styleReady.then(() => map.getSource('stations').setData({ type: 'FeatureCollection', features: [...m.values()].filter(s => s.passenger).map(s => ({ type: 'Feature', properties: { name: s.name, code: s.code }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })) })); }).catch(e => { console.warn(e); });

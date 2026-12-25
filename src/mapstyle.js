@@ -43,14 +43,17 @@ export function mapStyle(e) {
       { id: 'rail', type: 'line', ...s, 'source-layer': 'transportation', filter: cls('rail'), minzoom: 13, paint: { 'line-color': e.rail, 'line-width': z(13, 1.3, 18, 2.2), 'line-opacity': ['case', ['==', ['get', 'brunnel'], 'tunnel'], .3, .9] } },
       { id: 'net', type: 'line', source: 'rails', maxzoom: 13, paint: { 'line-color': e.rail, 'line-width': z(4, .8, 9, 1.5, 13, 1.6), 'line-opacity': .85 } },
       { id: 'building', type: 'fill-extrusion', ...s, 'source-layer': 'building', filter: ['!=', ['get', 'hide_3d'], true], minzoom: 13.5, paint: { 'fill-extrusion-color': e.building, 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, ['coalesce', ['get', 'render_height'], 5]], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-vertical-gradient': true } },
+      { id: 'station-dot', type: 'circle', source: 'stations', minzoom: 7.5, maxzoom: 15, paint: { 'circle-radius': z(8, 2, 14, 6), 'circle-color': e.halo, 'circle-stroke-color': e.label, 'circle-stroke-width': z(8, 1, 14, 2.5), 'circle-pitch-alignment': 'map' } },
+      // Kolmiulotteinen kerros lisätään tähän väliin (LABELS), jotta nimet jäävät radan ja junien päälle.
       place('village', ['town', 'village', 'suburb'], z(9, 11, 14, 15), 9, 15),
       place('city', ['city'], z(4, 11, 10, 20), 4, 13),
-      { id: 'station-dot', type: 'circle', source: 'stations', minzoom: 7.5, paint: { 'circle-radius': z(8, 2, 14, 6), 'circle-color': e.halo, 'circle-stroke-color': e.label, 'circle-stroke-width': z(8, 1, 14, 2.5), 'circle-pitch-alignment': 'map' } },
       { id: 'station', type: 'symbol', source: 'stations', minzoom: 9.5, layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': z(9, 11, 15, 15), 'text-variable-anchor': ['bottom', 'top', 'left', 'right'], 'text-radial-offset': .8, 'text-max-width': 9 }, paint: { 'text-color': e.label, 'text-halo-color': e.halo, 'text-halo-width': 1.6 } },
       { id: 'trains', type: 'custom', renderingMode: '3d' },
     ].filter(l => l.type !== 'custom'),
   };
 }
+/** Ensimmäinen nimikerros. */
+export const LABELS = 'village';
 const PAINT = {
   land: ['background-color', 'land'], town: ['fill-color', 'town'], farm: ['fill-color', 'farm'], grass: ['fill-color', 'grass'], wood: ['fill-color', 'wood'],
   river: ['line-color', 'water'], water: ['fill-color', 'water'], border: ['line-color', 'rail'], path: ['line-color', 'casing'], minor: ['line-color', 'road'],
