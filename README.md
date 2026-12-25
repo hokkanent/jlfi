@@ -101,6 +101,8 @@ GitHub Pages julkaisee haaran `gh-pages`. Lähdekoodi on haarassa `main`. Päivi
 
 Käännös tekee myös sivut `juna/<numero>/`, joista jaetun junan linkki saa esikatselunsa otsikon. GitHub Actions päivittää ne joka yö (`.github/workflows/junasivut.yml`), koska sama numero voi eri päivinä kulkea eri reittiä.
 
+Sama yöajo piirtää junien jakokuvat (`scripts/share-images.mjs`): junan numero, reitti raiteita pitkin ja junan malli. Kuvat ovat omassa haarassaan `jakokuvat`, jossa on aina vain yksi commit, jotta vanhat kuvat eivät kasvata repoa. Vain muuttuneet kuvat piirretään uudelleen. Pohjakartat ja junamallit ovat kansiossa `scripts/jakokuva`, ja ne tehdään uudelleen skriptillä `scripts/share-assets.mjs`.
+
 ## Tietolähteet
 
 | Aineisto | Lähde | Lisenssi |

@@ -1,0 +1,16 @@
+<!doctype html><body style="margin:0;background:transparent"><script type="module">
+// Jakokuvan junamallit. Kamera on aina sama keulaan nähden, joten kuvat osuvat samaan kohtaan.
+import * as THREE from 'three'; import { carModel, consist, setWindowLight } from '/src/models.js';
+const W = 1300, H = 520, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setClearColor(0, 0); document.body.append(r.domElement);
+const cam = new THREE.PerspectiveCamera(24, W / H, .5, 900); cam.up.set(0, 0, 1); cam.position.set(27, 30, 6.5); cam.lookAt(0, -13.5, 2.6);
+const emu = (l, n) => ({ locos: Array(n).fill(l), order: ['x'] }), rep = (t, n) => Array(n).fill(t), loco = (l, w) => ({ locos: [l], order: [l, ...w] });
+const sets = { sm2: emu('Sm2', 3), sm3: emu('Sm3', 1), sm4: emu('Sm4', 3), sm5: emu('Sm5', 2), sm6: emu('Sm6', 1), sm7: emu('Sm7', 2), dm12: emu('Dm12', 1), ohjausvaunu: { locos: ['Sr2'], order: ['Edo', ...rep('Ed', 6), 'Sr2'] } };
+for (const l of ['Sr1', 'Sr2', 'Sr3', 'Dr19']) { const k = l === 'Dr19' ? 'diesel' : l.toLowerCase(); sets['ic2-' + k] = loco(l, [...rep('Ed', 6), 'Edo']); sets['ic1-' + k] = loco(l, rep('Eil', 5)); sets['yo-' + k] = loco(l, ['Ed', ...rep('Edm', 6), ...rep('Gfot', 3)]); }
+window.sets = Object.keys(sets);
+window.draw = name => {
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#dfe9ff', '#5a6048', 1.5)); const d = new THREE.DirectionalLight('#fff3dc', 2.2); d.position.set(60, 50, 70); sc.add(d);
+  let y = 0; for (const [k, f] of consist({ comp: sets[name] })) { const m = carModel(k), o = new THREE.Mesh(m.geometry, m.material); o.position.set(0, y - m.len / 2, 0); if (f) o.rotation.z = Math.PI; sc.add(o); y -= m.len + .5; }
+  setWindowLight(.9); r.render(sc, cam);
+};
+window.done = 1;
+</script>

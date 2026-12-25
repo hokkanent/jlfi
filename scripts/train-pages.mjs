@@ -1,18 +1,12 @@
 // Tekee jokaiselle matkustajajunalle sivun juna/<numero>/, jotta jaetun linkin esikatselu kertoo junan ja reitin.
 // Osoitteen #-osa ei lähde palvelimelle, joten otsikon pitää olla sivulla valmiina. Sivu ohjaa heti kartalle.
-// Käyttö: node scripts/train-pages.mjs [kansio], oletuksena dist
+// Kuvat tekee scripts/share-images.mjs haaraan jakokuvat. Jos junalla ei ole vielä kuvaa, käytetään yhteistä og.jpg:tä.
+// Käyttö: node scripts/train-pages.mjs [kansio, oletuksena dist] [jakokuvien kansio, muuten luettelo haetaan verkosta]
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
-import { destination, cleanName } from '../src/data.js';
-import { shareText, isPassenger } from '../src/share.js';
+import { timetable } from './timetable.mjs';
 
-const out = process.argv[2] || 'dist', SITE = 'https://hokkanent.github.io/raidelintu/', DAYS = 7;
-const get = async path => {
-  for (let i = 1; ; i++) try {
-    const r = await fetch('https://rata.digitraffic.fi/api/v1' + path, { headers: { 'Digitraffic-User': 'Raidelintu/0.1' } });
-    if (!r.ok) throw new Error(`Digitraffic ${r.status} ${path}`); return await r.json();
-  } catch (e) { if (i === 3) throw e; await new Promise(f => setTimeout(f, i * 3000)); }
-};
+const out = process.argv[2] || 'dist', SITE = 'https://hokkanent.github.io/raidelintu/', IMAGES = 'https://raw.githubusercontent.com/hokkanent/raidelintu/jakokuvat/';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SCRIPT = `var m=location.pathname.match(/^(.*\\/)juna\\/(\\d{1,6})(?:\\/(?:index\\.html)?)?$/);if(m)location.replace(m[1]+'#juna='+m[2]+(/^#\\d{4}-\\d\\d-\\d\\d$/.test(location.hash)?'/'+location.hash.slice(1):''))`;
 const CSP = `default-src 'none'; script-src 'sha256-${createHash('sha256').update(SCRIPT).digest('base64')}'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'`;
@@ -31,7 +25,7 @@ ${body}
 </body>
 </html>
 `;
-const trainPage = (num, title) => page(esc(title), `<meta name="description" content="Suomen junat reaaliajassa 3D-kartalla">
+const trainPage = (num, title, image) => page(esc(title), `<meta name="description" content="Suomen junat reaaliajassa 3D-kartalla">
 <meta name="robots" content="noindex">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Raidelintu">
@@ -39,23 +33,21 @@ const trainPage = (num, title) => page(esc(title), `<meta name="description" con
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="Suomen junat reaaliajassa 3D-kartalla">
 <meta property="og:url" content="${SITE}juna/${num}/">
-<meta property="og:image" content="${SITE}og.jpg">
+<meta property="og:image" content="${image}">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(title)}">
 <meta name="twitter:card" content="summary_large_image">
 `, `<p>${esc(title)}</p>\n<p><a href="../../#juna=${num}">Avaa kartta</a></p>`);
 
-const names = new Map((await get('/metadata/stations')).map(s => [s.stationShortCode, cleanName(s.stationName)])), titles = new Map();
-const day = i => new Date(Date.now() + i * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Helsinki' });
-// Sama numero voi eri päivinä kulkea eri reittiä: lähin päivä käsitellään viimeisenä, ja se jää voimaan.
-for (let i = DAYS; i >= 0; i--) for (const t of await get('/trains/' + day(i))) {
-  const rows = t.timeTableRows.map(r => ({ code: r.stationShortCode })), num = t.trainNumber;
-  if (!isPassenger({ cat: t.trainCategory }) || !rows.length || !Number.isInteger(num)) continue;
-  titles.set(num, shareText({ type: t.trainType, line: t.commuterLineID, num }, [rows[0].code, destination(rows)].map(c => names.get(c) || c)));
-}
-if (titles.size < 300) throw new Error(`Vain ${titles.size} junaa, sivuja ei kirjoiteta`);
-for (const [num, title] of titles) { fs.mkdirSync(`${out}/juna/${num}`, { recursive: true }); fs.writeFileSync(`${out}/juna/${num}/index.html`, trainPage(num, title)); }
+let images = {};
+try {
+  if (process.argv[3]) images = JSON.parse(fs.readFileSync(process.argv[3] + '/index.json'));
+  else { const r = await fetch(IMAGES + 'index.json'); if (!r.ok) throw new Error(r.status); images = await r.json(); }
+} catch (e) { console.warn('Jakokuvien luetteloa ei saatu, käytetään yhteistä kuvaa:', e.message); }
+const { trains } = await timetable();
+for (const [num, t] of trains) { fs.mkdirSync(`${out}/juna/${num}`, { recursive: true }); fs.writeFileSync(`${out}/juna/${num}/index.html`, trainPage(num, t.title, images[num] ? `${IMAGES}${num}.jpg` : SITE + 'og.jpg')); }
 // Tuntematon junanumero ohjautuu kartalle myös ilman omaa sivua.
 fs.writeFileSync(`${out}/404.html`, page('Raidelintu', '', `<p>Sivua ei löytynyt.</p>\n<p><a href="${SITE}">Avaa kartta</a></p>`));
-console.log(titles.size, 'junan sivut');
+console.log(trains.size, 'junan sivut');

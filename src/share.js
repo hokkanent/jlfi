@@ -8,14 +8,14 @@ export function parseHash(hash) {
 export const isPassenger = t => t.cat === 'Long-distance' || t.cat === 'Commuter';
 /** Jaettava osoite. Matkustajajunilla on oma sivu, jonka otsikko näkyy viestin esikatselussa (scripts/train-pages.mjs). */
 export const shareUrl = (t, base) => base + (isPassenger(t) ? `juna/${t.num}/#${t.date}` : trainHash(t));
-const name = (type, line, num) => [line || type, num].filter(Boolean).join(' ');
+export const shareName = t => [t.line || t.type, t.num].filter(Boolean).join(' ');
 export function shareText(t, route) {
   const gap = route?.some(n => n.includes(' ')) ? ' – ' : '–';
-  return `Seuraa junaa ${name(t.type, t.line, t.num)}${route ? ' ' + route.join(gap) : ''} livenä`;
+  return `Seuraa junaa ${shareName(t)}${route ? ' ' + route.join(gap) : ''} livenä`;
 }
 /** Selitys, kun linkin junaa ei ole kartalla. d = junan tiedot tai puuttuu. */
 export function notRunning(num, d, now) {
-  const rows = d?.rows || [], n = name(d?.type, d?.line, num), last = rows[rows.length - 1];
+  const rows = d?.rows || [], n = shareName({ ...d, num }), last = rows[rows.length - 1];
   if (rows.length && rows.every(r => r.cancelled)) return `Juna ${n} on peruttu.`;
   if (last?.act) return `Juna ${n} on jo perillä.`;
   if (rows.length && !rows.some(r => r.act) && rows[0].sched > now) return `Juna ${n} ei ole vielä lähtenyt.`;

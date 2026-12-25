@@ -10,22 +10,33 @@ concurrency: junasivut
 jobs:
   paivita:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       # Repo käyttää SHA-256-tiivisteitä, joita actions/checkout ei osaa hakea.
-      - name: Hae koodi ja julkaistu sivu
+      - name: Hae koodi, kuvat ja julkaistu sivu
         run: |
           gh auth setup-git
-          git clone -q --depth 1 --branch main "https://github.com/$GITHUB_REPOSITORY" koodi
-          git clone -q --depth 1 --branch gh-pages "https://github.com/$GITHUB_REPOSITORY" sivu
-      - run: node koodi/scripts/train-pages.mjs sivu
+          git config --global user.name hokkanent
+          git config --global user.email 56591499+hokkanent@users.noreply.github.com
+          for h in main jakokuvat gh-pages; do git clone -q --depth 1 --branch $h "https://github.com/$GITHUB_REPOSITORY" $h; done
+          npm ci --prefix main --no-audit --no-fund
+      - run: node main/scripts/share-images.mjs jakokuvat
+      # Kuvien haarassa on aina vain yksi commit, jotta vanhat kuvat eivät kasvata repoa.
+      - name: Vie kuvat
+        working-directory: jakokuvat
+        run: |
+          git checkout -q --orphan uusi
+          git add -A
+          git commit -qm "Jakokuvat päivitetty"
+          git push -q --force origin HEAD:jakokuvat
+      - run: node main/scripts/train-pages.mjs gh-pages jakokuvat
       - name: Vie muuttuneet sivut
-        working-directory: sivu
+        working-directory: gh-pages
         run: |
           git add juna 404.html
           git diff --cached --quiet && exit 0
-          git -c user.name=hokkanent -c user.email=56591499+hokkanent@users.noreply.github.com commit -qm "Junasivut päivitetty"
-          git push origin HEAD:gh-pages
+          git commit -qm "Junasivut päivitetty"
+          git push -q origin HEAD:gh-pages
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
