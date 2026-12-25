@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "dev": "vite",
-    "build": "npm run licenses && vite build",
+    "build": "npm run licenses && vite build && npm run pages",
+    "pages": "node scripts/train-pages.mjs",
     "licenses": "node scripts/licenses.mjs"
   },
   "keywords": [],

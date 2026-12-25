@@ -98,6 +98,8 @@ Skripti hakee raiteet, ajolangat ja tunnelit Väyläviraston rajapinnasta, liitt
 
 GitHub Pages julkaisee haaran `gh-pages`. Lähdekoodi on haarassa `main`. Päivitys tehdään ajamalla `npm run build` ja viemällä `dist/`-kansion sisältö haaran `gh-pages` juureen. Julkaisu ei tapahdu itsestään, kun `main` muuttuu.
 
+Käännös tekee myös sivut `juna/<numero>/`, joista jaetun junan linkki saa esikatselunsa otsikon. GitHub Actions päivittää ne joka yö (`.github/workflows/junasivut.yml`), koska sama numero voi eri päivinä kulkea eri reittiä.
+
 ## Tietolähteet
 
 | Aineisto | Lähde | Lisenssi |

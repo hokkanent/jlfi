@@ -1,5 +1,5 @@
 import { fetchBoard, destination, cleanName } from './data.js';
-import { trainHash, shareText } from './share.js';
+import { trainHash, shareUrl } from './share.js';
 const $ = q => document.querySelector(q), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = t => new Date(t).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki' });
 const UNIT = { sm3end: 'Pendolino (Sm3)', sm6end: 'Sm6', sm5end: 'Flirt (Sm5)', sm7end: 'Flirt (Sm7)', sm4: 'Sm4', sm2: 'Sm1/Sm2', dm12: 'Kiskobussi (Dm12)', sr1: 'Sr1-veturi', sr2: 'Sr2-veturi', sr3: 'Sr3 Vectron', diesel: 'Dieselveturi' };
@@ -81,9 +81,9 @@ export function createUI(app, act) {
   }
   /** Puhelimen oma jakovalikko; jos sitä ei ole, linkki kopioidaan. */
   async function share(t, btn) {
-    const url = location.origin + location.pathname + trainHash(t), text = shareText(t, t.rows.length ? [sname(t.rows[0].code), sname(destination(t.rows))] : null);
-    if (navigator.share) try { await navigator.share({ title: 'Raidelintu', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(`${text} ${url}`); } catch { toast('Kopiointi ei onnistunut. Voit kopioida linkin osoiteriviltä.'); return; }
+    const url = shareUrl(t, new URL('.', location.origin + location.pathname).href);
+    if (navigator.share) try { await navigator.share({ url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); } catch { toast('Kopiointi ei onnistunut. Voit kopioida linkin osoiteriviltä.'); return; }
     toast('Linkki kopioitu'); btn.innerHTML = CHECK; setTimeout(() => (btn.innerHTML = SHARE), 2000);
   }
   let hudAt = 0;

@@ -1,0 +1,30 @@
+name: Junasivut
+on:
+  schedule:
+    - cron: '17 1 * * *' # Suomen aikaa 3.17 talvella, 4.17 kesällä
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: junasivut
+jobs:
+  paivita:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: sivu }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/train-pages.mjs sivu
+      - name: Vie muuttuneet sivut
+        working-directory: sivu
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add juna 404.html
+          git diff --cached --quiet && exit 0
+          git -c user.name=hokkanent -c user.email=56591499+hokkanent@users.noreply.github.com commit -qm "Junasivut päivitetty"
+          git push origin HEAD:gh-pages
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

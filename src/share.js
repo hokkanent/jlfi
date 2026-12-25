@@ -5,6 +5,9 @@ export function parseHash(hash) {
   // Joku viestisovellus voi koodata kauttaviivan. Päivämäärättömät vanhat linkit toimivat edelleen.
   const t = hash.match(/^#juna=(\d{1,6})(?:(?:\/|%2F)(\d{4}-\d{2}-\d{2}))?$/i); return t && { num: +t[1], date: t[2] || null };
 }
+export const isPassenger = t => t.cat === 'Long-distance' || t.cat === 'Commuter';
+/** Jaettava osoite. Matkustajajunilla on oma sivu, jonka otsikko näkyy viestin esikatselussa (scripts/train-pages.mjs). */
+export const shareUrl = (t, base) => base + (isPassenger(t) ? `juna/${t.num}/#${t.date}` : trainHash(t));
 const name = (type, line, num) => [line || type, num].filter(Boolean).join(' ');
 export function shareText(t, route) {
   const gap = route?.some(n => n.includes(' ')) ? ' – ' : '–';
