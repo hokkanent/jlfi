@@ -5,11 +5,12 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "dev": "vite",
-    "build": "vite build"
+    "build": "npm run licenses && vite build",
+    "licenses": "node scripts/licenses.mjs"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@fontsource/barlow": "^6.0.0",
     "@fontsource/barlow-semi-condensed": "^6.0.0",

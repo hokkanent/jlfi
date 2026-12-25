@@ -97,7 +97,7 @@ GitHub Pages julkaisee haaran `gh-pages`. Lähdekoodi on haarassa `main`. Päivi
 | Raiteet, ajolangat ja tunnelit | [Väylävirasto](https://vayla.fi/) | CC BY 4.0 |
 | Ilmakuvat | [Maanmittauslaitos](https://www.maanmittauslaitos.fi/), jakelu [Kapsin karttapalvelusta](https://kartat.kapsi.fi/) | CC BY 4.0 |
 | Pohjakartta ja talot | [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL (OpenStreetMap) |
-| Maaston korkeudet | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | ks. lähteen ohje |
+| Maaston korkeudet | [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Avoimia lähteitä, [luettelo](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
 
 ## Tunnetut rajoitukset
 
@@ -110,6 +110,10 @@ GitHub Pages julkaisee haaran `gh-pages`. Lähdekoodi on haarassa `main`. Päivi
 
 ## Lisenssi
 
-Koodille ei ole vielä valittu lisenssiä. Tietoaineistoilla on omat lisenssinsä, jotka on lueteltu yllä.
+Koodi on [MIT-lisenssillä](LICENSE): sitä saa käyttää, muokata ja jakaa, kun tekijänoikeusilmoitus säilyy mukana.
+
+MIT-lisenssi ei koske tietoaineistoja, vaan niillä on yllä luetellut lisenssinsä ja lähde pitää mainita. Tämä koskee myös tiedostoa `public/data/rails.bin`. Se on tehty Väyläviraston aineistosta ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fi)) katkaisemalla raiteet vaihteista, yksinkertaistamalla niiden muotoa ja lisäämällä tieto sähköistyksestä ja tunneleista. Repossa olevissa kuvakaappauksissa näkyy samoja aineistoja.
+
+Kirjastojen ja fonttien lisenssit kootaan tiedostoon [licenses.txt](https://hokkanent.github.io/jlfi/licenses.txt), kun sivu rakennetaan.
 
 JLFI on kokeellinen harrasteprojekti, joka ei liity Fintrafficiin, Väylävirastoon eikä junayhtiöihin.
