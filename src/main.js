@@ -2,24 +2,28 @@ import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css'; import
 import 'maplibre-gl/dist/maplibre-gl.css'; import './style.css';
 import { Map as MapGL, LngLat, AttributionControl, setWorkerUrl, addProtocol } from 'maplibre-gl';
 import { photoProtocol, follow } from './photo.js';
+import { followTilt, requestTilt, tiltSupported } from './tilt.js';
+import { heightProtocol, prefetchHeights } from './heights.js';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { mapStyle, applyEnvironment } from './mapstyle.js';
-import { environment, sunMoment } from './env.js';
+import { mapStyle, applyEnvironment, LABELS } from './mapstyle.js';
+import { environment, sunMoment, weathered, snowy } from './env.js';
+import { moonAt } from './sky.js';
+import { fetchWeather, weatherAt, describe, snowCover, CLEAR } from './weather.js';
 import { Scene3D } from './scene.js';
 import { RailGraph } from './railgraph.js'; import { decodeRails } from './railcodec.js'; import { Motion } from './motion.js';
 import { consist, carLength } from './models.js';
 import { fetchLocations, fetchStations, fetchTrains, fetchTrainsById, currentUnits } from './data.js';
-import { createUI } from './ui.js';
+import { createUI, LOW } from './ui.js';
 import { trainHash, parseHash, notRunning } from './share.js';
-import { clamp, angleDiff, dist } from './geo.js';
+import { clamp, angleDiff, dist } from './geo.js'; import { dimForMeetings } from './meeting.js';
 
-setWorkerUrl(workerUrl); addProtocol('photo', photoProtocol);
+setWorkerUrl(workerUrl); addProtocol('photo', photoProtocol); addProtocol('maasto', heightProtocol);
 const $ = q => document.querySelector(q);
 const phone = matchMedia('(pointer:coarse)').matches;
 const saved = JSON.parse(localStorage.getItem('raidelintu') || '{}');
 export const state = {
-  trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0,
-  opt: { light: 'nyt', trees: true, terrain: true, buildings: true, photo: true, cat: 'kaikki', late: false, ...saved },
+  trains: new Map(), stations: new Map(), selected: null, ride: null, view: 'chase', graph: null, offset: 0, tilt: false, wipers: false,
+  opt: { light: 'nyt', trees: true, terrain: true, buildings: true, photo: true, sky: true, weather: true, cat: 'kaikki', late: false, ...saved },
 };
 const opt = state.opt, save = () => localStorage.setItem('raidelintu', JSON.stringify(opt));
 
@@ -35,7 +39,17 @@ const map = new MapGL({
   container: 'map', style: mapStyle(env), center: [25.2, 62.6], zoom: innerWidth < 700 ? 5.2 : 5.9, minZoom: 4, maxZoom: 21, maxPitch: MAX_PITCH, attributionControl: false,
   pixelRatio: Math.min(devicePixelRatio, 2), canvasContextAttributes: { antialias: true }, fadeDuration: 150, maxBounds: [[5, 55], [46, 73]], hash: false,
 });
-map.addControl(new AttributionControl({ compact: true, customAttribution: 'Junat: <a href="https://www.digitraffic.fi/" target="_blank" rel="noopener">Fintraffic / Digitraffic</a> CC BY 4.0' }), 'bottom-left');
+// Lähteet luetellaan aina kaikki, vaikka ilmakuvia tai korkeuksia ei vielä olisi ladattu. Pohjakartan lähteet tulevat kartan tiedoista.
+const link = (url, name) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`;
+map.addControl(new AttributionControl({ compact: true, customAttribution: [
+  `Junat: ${link('https://www.digitraffic.fi/', 'Fintraffic / Digitraffic')} CC BY 4.0`,
+  `Rata: ${link('https://vayla.fi/vaylista/aineistot/avoindata', 'Väylävirasto')} CC BY 4.0`,
+  `Ilmakuvat: ${link('https://www.maanmittauslaitos.fi/', 'Maanmittauslaitos')} 9/2024 CC BY 4.0, ${link('https://kartat.kapsi.fi/', 'Kapsi')}`,
+  `Sää: ${link('https://www.ilmatieteenlaitos.fi/avoin-data', 'Ilmatieteen laitos')} CC BY 4.0`,
+  `Korkeudet: ${link('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Terrain Tiles')}`,
+  '<a href="#tietoja">Kaikki aineistot ja tekniikat</a>',
+] }), 'bottom-left');
+map.getContainer().addEventListener('click', e => { if (!e.target.closest('a[href="#tietoja"]')) return; e.preventDefault(); $('#about').showModal(); $('#made').scrollIntoView(); });
 setTimeout(() => $('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 6000);
 const scene = new Scene3D(map);
 export const app = { map, scene, state };
@@ -43,18 +57,31 @@ if (import.meta.env.DEV || location.search.includes('debug')) window.raidelintu 
 
 // ---------- valo ----------
 const simDate = () => { if (opt.light === 'nyt') return new Date(); const c = map.getCenter(); return sunMoment(opt.light, c.lat, c.lng); };
-let envKey = '';
+let envKey = '', skyAt = 0, stations = null, weatherOk = 0, weather = CLEAR;
+/** Taivas ja sää kuuluvat maisemaan: koko maan kuvassa niitä ei näy eikä haeta. */
+const close = () => !!state.ride || map.getZoom() > 11;
 function updateLight(force) {
-  const c = map.getCenter(); env = environment(simDate(), c.lat, c.lng);
-  const k = env.alt.toFixed(0) + '|' + (env.az / 6 | 0); if (!force && k === envKey) return; envKey = k;
-  applyEnvironment(map, env, opt.photo); scene.setEnvironment(env); map.triggerRepaint();
+  const now = performance.now(); if (!force && now - skyAt < 1000) return; skyAt = now; // kyydissä kamera liikkuu joka kuvassa
+  const c = map.getCenter(), date = simDate(), fresh = stations && Date.now() - weatherOk < 60 * 60e3; weather = opt.weather && fresh && close() ? weatherAt(stations, c.lng, c.lat) : CLEAR;
+  env = snowy(weathered(environment(date, c.lat, c.lng), weather), snowCover(weather.depth)); env.moon = opt.sky ? { ...moonAt(date, c.lat, c.lng), clear: 1 - .9 * weather.cloud } : null;
+  scene.sky.update(date, c.lat, c.lng, env, Math.max(weather.cloud, weather.fog), opt.sky); scene.precip.set(weather, env); scene.interior.wipers.setWeather(weather, env);
+  const m = env.moon, k = [env.alt.toFixed(0), env.az / 6 | 0, m && env.lamp > .9 ? `${m.alt / 3 | 0} ${m.az / 6 | 0}` : '', weather.cloud.toFixed(1), weather.fog.toFixed(1), env.snow.toFixed(1)].join('|'); if (!force && k === envKey) return; envKey = k;
+  applyEnvironment(map, env, opt.photo); map.setLayoutProperty('roof', 'visibility', opt.buildings && env.snow > .25 ? 'visible' : 'none'); scene.setEnvironment(env); map.triggerRepaint();
 }
+scene.sky.onload = () => map.triggerRepaint();
+/** Havainnot päivittyvät 10 minuutin välein. Vanhaa säätä näytetään enintään tunti, jos palvelu ei vastaa. */
+let weatherAsk = 0;
+async function updateWeather() {
+  if (!opt.weather || !close() || Date.now() - weatherAsk < (Date.now() - weatherOk < 11 * 60e3 ? 10 * 60e3 : 60e3)) return; weatherAsk = Date.now();
+  stations = await fetchWeather(); weatherOk = Date.now(); updateLight(true); ui.weather();
+}
+const weatherText = () => (opt.weather ? describe(weather) : '');
 export function applyOptions() {
   save(); if (!map.getSource('dem')) return;
   updateTerrain(); map.setLayoutProperty('hill', 'visibility', opt.terrain ? 'visible' : 'none');
   map.setLayoutProperty('building', 'visibility', opt.buildings ? 'visible' : 'none');
   for (const id of ['photo-base', 'photo']) map.setLayoutProperty(id, 'visibility', opt.photo ? 'visible' : 'none');
-  scene.showTrees = opt.trees; updateLight(true); refreshScenery(true);
+  scene.showTrees = opt.trees; updateLight(true); updateWeather().catch(console.warn); refreshScenery(true);
 }
 
 /** Korkeudet ladataan vasta, kun maaston muodot erottuvat: koko Suomen kuvassa ne vain hidastaisivat avausta. */
@@ -112,10 +139,20 @@ const every = (fn, ms, onErr) => { const run = async () => { if (!document.hidde
 // ---------- kamera ----------
 const orbit = { yaw: 24, pitch: 70, d: 120 }; let camBrg = null;
 // Paikaltaan katsottavat näkymät: katseen lepoasento (junan kulkusuunnasta, pystysuora = 90), kuvakulma pysty- ja vaakaruudulla, kääntövara.
-const SEAT = { cab: { yaw: 0, pitch: 84, fov: [50, 42], turn: 28 }, window: { yaw: 78, pitch: 86, fov: [62, 46], turn: 26 } }, TILT = 9;
-const look = { yaw: 0, pitch: 0 }; let lens = null;
+const SEAT = { cab: { yaw: 0, pitch: 84, fov: [50, 42], turn: 75 }, window: { yaw: 78, pitch: 86, fov: [62, 46], turn: 26 } }, TILT = 9;
+// Vetäminen kääntää katsetta heti, puhelimen kallistus tavoitetta (aim), jota katse seuraa tasaisesti ilman käden tärinää.
+const look = { yaw: 0, pitch: 0 }, aim = { yaw: 0, pitch: 0 }, TILT_GAIN = 1.3; let lens = null;
+const aimBy = (yaw, pitch, turn) => { aim.yaw = clamp(aim.yaw + yaw, -turn, turn); aim.pitch = clamp(aim.pitch + pitch, -TILT, TILT); };
+const watchTilt = () => { const seat = state.ride && SEAT[state.view]; followTilt(state.tilt && seat ? (yaw, pitch) => aimBy(yaw * TILT_GAIN, pitch, seat.turn) : null); };
+/** Kallistelu päälle tai pois. Kutsutaan painalluksesta, koska iOS kysyy luvan vain silloin. */
+async function toggleTilt() {
+  const answer = state.tilt ? 'off' : await requestTilt(); state.tilt = opt.tilt = answer === 'granted'; save(); watchTilt(); return answer;
+}
+const toggleWipers = () => (scene.interior.wipers.on = state.wipers = !state.wipers);
+// Aiempi valinta palautetaan vain, jos lupa on yhä voimassa: ilman painallusta selain ei kysy mitään.
+if (opt.tilt && tiltSupported()) requestTilt().then(a => { if (a === 'granted') { state.tilt = true; watchTilt(); ui.ride(); } });
 function setLens(view) {
-  if (lens === view) return; lens = view; look.yaw = look.pitch = 0;
+  if (lens === view) return; lens = view; look.yaw = look.pitch = aim.yaw = aim.pitch = 0; watchTilt();
   if (!SEAT[view]) { map.setVerticalFieldOfView(FOV); scene.interior.set(null); }
 }
 export function startRide(t) {
@@ -123,13 +160,12 @@ export function startRide(t) {
   // Junakortin jättämä reunus nostaisi horisontin ruudun yläreunaan.
   map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }); map.setMaxPitch(110);
   map.setCenterClampedToGround(false); document.body.classList.add('riding'); location.replace(trainHash(t)); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].disable();
-  ui.ride(); wakeLock();
+  ui.ride();
 }
 export function stopRide() {
-  if (!state.ride) return; const t = state.ride; state.ride = null; sharpen(follow(null)); setLens('chase'); map.setMaxPitch(MAX_PITCH); document.body.classList.remove('riding'); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].enable();
-  ui.ride(); lock?.release?.(); lock = null; const p = t.motion.at(t.motion.disp ?? 0); if (p) map.easeTo({ center: [p[0], p[1]], zoom: 16, pitch: 60, elevation: scene.ground(p[0], p[1]), padding: pad(), duration: 900 }); map.once('moveend', () => state.ride || map.setCenterClampedToGround(true));
+  if (!state.ride) return; const t = state.ride; state.ride = null; sharpen(follow(null)); setLens('chase'); watchTilt(); map.setMaxPitch(MAX_PITCH); document.body.classList.remove('riding'); for (const h of ['dragPan', 'dragRotate', 'scrollZoom', 'touchZoomRotate', 'touchPitch', 'doubleClickZoom', 'keyboard']) map[h].enable();
+  ui.ride(); const p = t.motion.at(t.motion.disp ?? 0); if (p) map.easeTo({ center: [p[0], p[1]], zoom: 16, pitch: 60, elevation: scene.ground(p[0], p[1]), padding: pad(), duration: 900 }); map.once('moveend', () => state.ride || map.setCenterClampedToGround(true));
 }
-let lock = null; const wakeLock = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* ei tuettu */ } };
 const offset = (lon, lat, brg, d) => { const a = brg * Math.PI / 180, q = scene.local(lon, lat); return scene.unlocal(q[0] + Math.sin(a) * d, q[1] + Math.cos(a) * d); };
 function rideCamera(t, dt) {
   const m = t.motion, s = m.disp; if (s === null || s === undefined) return;
@@ -139,6 +175,9 @@ function rideCamera(t, dt) {
   setLens(state.view); const seat = SEAT[state.view];
   if (seat) {
     map.setVerticalFieldOfView(seat.fov[innerWidth > innerHeight ? 1 : 0]); scene.interior.set(state.view, look);
+    const ease = 1 - Math.exp(-dt * 10), rest = Math.exp(-dt / 40); // kallistuksen lähtökohta seuraa hitaasti käden uutta asentoa
+    if (state.tilt) { aim.yaw *= rest; aim.pitch *= rest; }
+    look.yaw += (aim.yaw - look.yaw) * ease; look.pitch += (aim.pitch - look.pitch) * ease;
     const pitch = seat.pitch + look.pitch;
     if (state.view === 'cab') { const q = m.at(s + 1.5); c = [q, t.z + 3.1, camBrg + look.yaw, pitch]; }
     else { const q = m.at(s - Math.min(t.length * .4, 60)), o = offset(q[0], q[1], q[2] + 90, 2.1); c = [o, t.z + 2.9, q[2] + seat.yaw + look.yaw, pitch]; }
@@ -161,7 +200,7 @@ function rideCamera(t, dt) {
     const seat = SEAT[state.view];
     if (seat) { // maisema seuraa sormea
       if (pts.size > 1) return; const k = map.getVerticalFieldOfView() / innerHeight;
-      look.yaw = clamp(look.yaw - dx * k * 1.3, -seat.turn, seat.turn); look.pitch = clamp(look.pitch + dy * k, -TILT, TILT); return;
+      aimBy(-dx * k * 1.3, dy * k, seat.turn); look.yaw = aim.yaw; look.pitch = aim.pitch; return;
     }
     if (pts.size === 1) { orbit.yaw = (orbit.yaw + dx * .35) % 360; orbit.pitch = clamp(orbit.pitch - dy * .2, 15, 84); }
     else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) orbit.d = clamp(orbit.d * pinch / d, 18, 700); pinch = d; }
@@ -176,12 +215,11 @@ const label = t => t.line || (t.type === 'HL' ? 'L' : t.type ? `${t.type === 'PY
 function drawLabels(list, zoom) {
   const W = innerWidth, H = innerHeight, r = Math.min(devicePixelRatio, 2);
   if (cv.width !== (W * r | 0) || cv.height !== (H * r | 0)) { cv.width = W * r; cv.height = H * r; }
-  cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H); hits = [];
+  cx.setTransform(r, 0, 0, r, 0, 0); cx.clearRect(0, 0, W, H); hits = []; if (state.ride) return; // kyydissä maisema on pääosassa, joten muiden junien lappuja ei näytetä
   const text = zoom >= 7.6, fs = zoom > 10 ? 14 : 12, on = zoom > 13.8; cx.font = `600 ${fs}px Barlow`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const far = map.transform?.cameraToCenterDistance ? map.transform.cameraToCenterDistance * 7 : 1e9;
   const out = [];
   for (const t of list) {
-    if (state.ride && (t === state.ride || state.view !== 'chase')) continue;
     const z = zoom > 9 ? scene.ground(t.p[0], t.p[1]) + (on ? 7 * t.scale : 0) : 0, q = scene.project(t.p[0], t.p[1], z, W, H); if (!q || q[2] > far || q[0] < -40 || q[0] > W + 40 || q[1] < -20 || q[1] > H + 40) continue;
     out.push([q, t]);
   }
@@ -201,10 +239,11 @@ function drawLabels(list, zoom) {
 }
 let aheadAt = 0;
 function loadAhead(t, now) {
-  if (!opt.photo || now - aheadAt < 1000) return; aheadAt = now;
+  if (now - aheadAt < 1000) return; aheadAt = now;
   // Matka vastaa noin 15 sekunnin ajoa. Reitti tunnetaan enintään 700 m viimeisen havainnon ohi.
   const m = t.motion, end = m.path.at(-1)?.[2]; if (end === undefined || m.disp === null) return;
-  const reach = clamp(t.speed / 3.6 * 15, 300, 900), known = [], soon = [];
+  if (opt.terrain) prefetchHeights([0, 700, 1500].map(d => m.at(Math.min(m.disp + d, end))).filter(Boolean));
+  if (!opt.photo) return; const reach = clamp(t.speed / 3.6 * 15, 300, 900), known = [], soon = [];
   for (let d = -400; d < end - m.disp + 50; d += 50) {
     let p = m.at(Math.min(m.disp + d, end)); if (!p) continue;
     if (state.view === 'window') p = offset(p[0], p[1], p[2] + 90, 60); // ikkunasta näkyy vain oikea puoli
@@ -230,18 +269,21 @@ function frame(now) {
   for (const t of state.trains.values()) {
     const s = t.motion.step(T, dt); if (s === null) continue; t.p = t.motion.at(s); t.scale = scale;
     if (!visible(t) && t !== state.ride && t !== state.selected) continue; list.push(t);
-    if (near && dist(t.p[0], t.p[1], c.lng, c.lat) < reach) { setCars(t); solid.push({ id: t.id, path: t.motion, s, cars: t.cars, scale, lit: t === state.ride }); }
+    if (near && dist(t.p[0], t.p[1], c.lng, c.lat) < reach) { setCars(t); solid.push({ id: t.id, path: t.motion, s, cars: t.cars, scale, low: 0, train: t, lit: t === state.ride, main: t === state.ride, d: dist(t.p[0], t.p[1], c.lng, c.lat) }); }
   }
-  const was = busy; scene.placeTrains(solid); busy = solid.length > 0 || !!state.ride;
+  dimForMeetings(solid.map(x => x.train), dt); for (const x of solid) x.low = x.train.low;
+  // Kartalla tarkat etuvalot saa valittu juna tai muuten lähin.
+  if (!state.ride && solid.length) (solid.find(x => x.id === state.selected?.id) || solid.reduce((a, b) => (b.d < a.d ? b : a))).main = true;
+  const was = busy; scene.placeTrains(solid); busy = solid.length > 0 || !!state.ride || scene.precip.active; scene.sky.drift(dt, weather.wind);
   if (state.ride) { rideCamera(state.ride, dt); loadAhead(state.ride, now); ui.hud(); }
-  if (near) { const q = map.getCenter(); if (now - sceneryAt > 250) { sceneryAt = now; scene.updateScenery(...(state.ride ? state.ride.p : [q.lng, q.lat]), map.getZoom()); } if (busy || was) map.triggerRepaint(); }
+  if (near) { const q = map.getCenter(); if (now - sceneryAt > 250) { sceneryAt = now; const p = state.ride?.p || [q.lng, q.lat]; scene.updateScenery(p[0], p[1], map.getZoom()); } scene.settle(); if (busy || was) map.triggerRepaint(); }
   drawLabels(list, map.getZoom());
 }
 let sT; const refreshScenery = f => { clearTimeout(sT); sT = setTimeout(() => { const c = state.ride?.p || map.getCenter().toArray(); scene.updateScenery(c[0], c[1], map.getZoom(), f); map.triggerRepaint(); }, 350); };
 
 // ---------- käyttöliittymä ----------
-const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars });
-function pad() { const s = $('#sheet'); return innerWidth < 760 && !s.hidden ? { bottom: Math.min(s.offsetHeight, innerHeight * .62) } : { bottom: 0 }; }
+const ui = createUI(app, { startRide, stopRide, applyOptions, delay, nextStop, colorOf, label, flyToTrain, flyToStation, visible, setCars, toggleTilt, tiltSupported, weatherText, toggleWipers });
+function pad() { const s = $('#sheet'); if (LOW.matches) return { left: s.offsetWidth, bottom: 0 }; return { left: 0, bottom: innerWidth < 760 && !s.hidden ? Math.min(s.offsetHeight, innerHeight * .62) : 0 }; }
 function flyToTrain(t) { const p = t.p || t.motion.at(t.motion.disp || 0); if (p) map.flyTo({ center: [p[0], p[1]], zoom: Math.max(14.8, map.getZoom()), pitch: 55, padding: pad(), duration: 1800 }); }
 function flyToStation(s) { map.flyTo({ center: [s.lon, s.lat], zoom: Math.max(14.6, Math.min(16.5, map.getZoom())), pitch: 55, padding: pad(), duration: 1800 }); }
 map.on('click', e => {
@@ -257,15 +299,20 @@ map.on('pitch', () => ($('#tilt').textContent = map.getPitch() > 20 ? '2D' : '3D
 $('#tilt').onclick = () => map.easeTo({ pitch: map.getPitch() > 20 ? 0 : 60 });
 $('#compass').onclick = () => map.easeTo({ bearing: 0 });
 $('#locate').onclick = () => navigator.geolocation?.getCurrentPosition(p => map.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 13.5, pitch: 50 }), () => ui.toast('Sijaintia ei saatu. Salli sijainti selaimen asetuksista.'), { timeout: 8000 });
-map.on('moveend', () => { updateLight(); if (!state.ride) sharpen(follow(null)); }); map.on('zoom', () => map.getSource('dem') && updateTerrain()); setInterval(updateLight, 30e3);
-map.on('sourcedata', e => { if (e.isSourceLoaded && (e.sourceId === 'dem' || e.sourceId === 'omt') && e.tile && map.getZoom() > 15) refreshScenery(true); });
+map.on('moveend', () => { updateLight(); if (!state.ride) sharpen(follow(null)); }); map.on('zoom', () => map.getSource('dem') && updateTerrain()); setInterval(updateLight, 30e3); every(updateWeather, 5000);
+map.on('sourcedata', e => { if (e.isSourceLoaded && e.sourceId === 'omt' && e.tile) { scene.areasUntil = performance.now() + 2000; if (map.getZoom() > 15) map.triggerRepaint(); } });
 map.on('pitchend', () => ui.count()); $('#tilt').textContent = '3D';
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); if (state.ride) wakeLock(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) last = performance.now(); });
 
 const styleReady = new Promise(r => map.once('style.load', r));
-const railsReady = fetch(import.meta.env.BASE_URL + 'data/rails.bin').then(r => r.arrayBuffer()).then(b => { state.graph = scene.graph = new RailGraph(decodeRails(new Uint8Array(b))); });
+// Rataverkkoa yritetään uudelleen, kunnes se latautuu: ilman sitä raiteet ja junat eivät näy.
+const loadRails = async (wait = 1000) => {
+  try { const r = await fetch(import.meta.env.BASE_URL + 'data/rails.bin'); if (!r.ok) throw new Error('Rataverkko ' + r.status); return await r.arrayBuffer(); }
+  catch (e) { console.warn(e); await new Promise(ok => setTimeout(ok, wait)); return loadRails(Math.min(wait * 2, 15000)); }
+};
+const railsReady = loadRails().then(b => { state.graph = scene.graph = new RailGraph(decodeRails(new Uint8Array(b))); });
 const down = () => { if (Date.now() - okAt > 20e3) ui.offline(); };
-styleReady.then(() => { map.addLayer(scene); applyOptions(); });
+styleReady.then(() => { map.addLayer(scene, LABELS); applyOptions(); });
 Promise.all([styleReady, railsReady]).then(() => map.getSource('rails').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: state.graph.edges.filter(e => e.len > 250).map(e => e.pts) } }] }));
 (async () => {
   const st = fetchStations().then(m => { state.stations = m; styleReady.then(() => map.getSource('stations').setData({ type: 'FeatureCollection', features: [...m.values()].filter(s => s.passenger).map(s => ({ type: 'Feature', properties: { name: s.name, code: s.code }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })) })); }).catch(e => { console.warn(e); });

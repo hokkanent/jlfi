@@ -1,11 +1,20 @@
 import { fetchBoard, destination, cleanName } from './data.js';
 import { trainHash, shareUrl } from './share.js';
+import { enterFull, isFull, leaveFull, nativeFull, standalone } from './full.js';
+import { hornDown, hornSupported, hornUp, primeHorn } from './horn.js';
 const $ = q => document.querySelector(q), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hm = t => new Date(t).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki' });
 const UNIT = { sm3end: 'Pendolino (Sm3)', sm6end: 'Sm6', sm5end: 'Flirt (Sm5)', sm7end: 'Flirt (Sm7)', sm4: 'Sm4', sm2: 'Sm1/Sm2', dm12: 'Kiskobussi (Dm12)', sr1: 'Sr1-veturi', sr2: 'Sr2-veturi', sr3: 'Sr3 Vectron', diesel: 'Dieselveturi' };
 
 const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5V3M7.8 7 12 2.8 16.2 7M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
+const TILT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(14 12 12)"/><path d="M4.5 7.5A9 9 0 0 0 3 14M19.5 16.5A9 9 0 0 0 21 10"/></svg>';
+const WIPERS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 11.5a13.4 13.4 0 0 1 19 0L17 16.5a7 7 0 0 0-10 0zM12 20l3.5-10.5"/><circle cx="12" cy="20" r=".8"/></svg>';
+const HORN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5v5M2.5 12H7M7 10.3c4 0 6.5-1.3 8.5-4.3v12c-2-3-4.5-4.3-8.5-4.3zM19 9a5 5 0 0 1 0 6"/></svg>';
 const CHECK = '<svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19.5 7"/></svg>';
+const FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+
+/** Puhelin vaakatilassa. Sama ehto on style.css:ssä. */
+export const LOW = matchMedia('(orientation:landscape) and (max-height:500px) and (min-width:560px)');
 
 export function createUI(app, act) {
   const { state, map } = app, sheet = $('#sheet'), ride = $('#ride'); let mode = null, arg = null, timer = 0;
@@ -64,21 +73,60 @@ export function createUI(app, act) {
     clearInterval(timer); const o = state.opt, seg = (k, l, v) => `<fieldset><legend>${l}</legend><div class="seg" data-k="${k}">${v.map(([a, b]) => `<button data-v="${a}" aria-pressed="${o[k] === a}">${b}</button>`).join('')}</div></fieldset>`;
     const chk = (k, l) => `<label class="chk">${l}<input type="checkbox" data-c="${k}" ${o[k] ? 'checked' : ''}></label>`;
     show('layers', 0, head('', 'Näkymä', 'Valo, junat ja ympäristö') + seg('light', 'Valo', [['nyt', 'Nyt'], ['aamu', 'Aamu'], ['paiva', 'Päivä'], ['ilta', 'Ilta'], ['yo', 'Yö']]) + seg('cat', 'Junat', [['kaikki', 'Kaikki'], ['kauko', 'Kauko'], ['lahi', 'Lähi']]) +
-      `<fieldset>${chk('late', 'Vain yli 5 min myöhässä')}${chk('photo', 'Oikeat ilmakuvat')}${chk('terrain', 'Maaston muodot')}${chk('trees', 'Puut')}${chk('buildings', 'Rakennukset')}</fieldset>
+      `<fieldset>${chk('late', 'Vain yli 5 min myöhässä')}${chk('sky', 'Aurinko, kuu ja tähdet')}<div class="sub">${chk('weather', 'Oikea sää')}<p data-w></p></div>${chk('photo', 'Oikeat ilmakuvat')}${chk('terrain', 'Maaston muodot')}${chk('trees', 'Puut')}${chk('buildings', 'Rakennukset')}</fieldset>
       <button class="lnk" data-about>Tietoja Raidelinnusta</button>
-      <p class="src">Junat näkyvät noin ${Math.round((state.offset || 9000) / 1000)} sekunnin viiveellä, jotta liike pysyy tasaisena. Junatiedot: <a href="https://www.digitraffic.fi/" target="_blank" rel="noopener">Fintraffic / Digitraffic</a>, CC BY 4.0. Kartta: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © OpenMapTiles, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin</a> tekijät. Ilmakuvat: <a href="https://www.maanmittauslaitos.fi/" target="_blank" rel="noopener">Maanmittauslaitoksen</a> ortokuvat 9/2024, CC BY 4.0, <a href="https://kartat.kapsi.fi/" target="_blank" rel="noopener">Kapsin</a> karttapalvelusta. Puut, junamallit ja vaunujen värit ovat kuvitusta. Rata: <a href="https://vayla.fi/" target="_blank" rel="noopener">Väylävirasto</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fi" target="_blank" rel="noopener">CC BY 4.0</a>, muokattu. <a href="https://github.com/hokkanent/raidelintu" target="_blank" rel="noopener">Lähdekoodi</a> ja <a href="licenses.txt" target="_blank">kirjastojen lisenssit</a>.</p>`);
-    sheet.querySelector('[data-about]').onclick = () => $('#about').showModal();
+      <p class="src">Junat näkyvät noin ${Math.round((state.offset || 9000) / 1000)} sekunnin viiveellä, jotta liike pysyy tasaisena. Junatiedot: <a href="https://www.digitraffic.fi/" target="_blank" rel="noopener">Fintraffic / Digitraffic</a>, CC BY 4.0. Kartta: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, © OpenMapTiles, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin</a> tekijät. Ilmakuvat: <a href="https://www.maanmittauslaitos.fi/" target="_blank" rel="noopener">Maanmittauslaitoksen</a> ortokuvat 9/2024, CC BY 4.0, <a href="https://kartat.kapsi.fi/" target="_blank" rel="noopener">Kapsin</a> karttapalvelusta. Sää: <a href="https://www.ilmatieteenlaitos.fi/avoin-data" target="_blank" rel="noopener">Ilmatieteen laitos</a>, CC BY 4.0, muokattu. Puut, junamallit ja vaunujen värit ovat kuvitusta. Rata: <a href="https://vayla.fi/" target="_blank" rel="noopener">Väylävirasto</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fi" target="_blank" rel="noopener">CC BY 4.0</a>, muokattu. <a href="https://github.com/hokkanent/raidelintu" target="_blank" rel="noopener">Lähdekoodi</a> ja <a href="licenses.txt" target="_blank">kirjastojen lisenssit</a>.</p>`);
+    weather(); sheet.querySelector('[data-about]').onclick = () => $('#about').showModal();
     sheet.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { o[b.parentNode.dataset.k] = b.dataset.v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); act.applyOptions(); count(); }));
-    sheet.querySelectorAll('[data-c]').forEach(c => (c.onchange = () => { o[c.dataset.c] = c.checked; act.applyOptions(); count(); }));
+    sheet.querySelectorAll('[data-c]').forEach(c => (c.onchange = () => { o[c.dataset.c] = c.checked; act.applyOptions(); count(); weather(); }));
   }
+  /** Vallitseva sää asetuksen alle; tyhjä, kunnes havainnot on haettu. */
+  function weather() { const p = mode === 'layers' && sheet.querySelector('[data-w]'); if (p) { const s = act.weatherText(); p.textContent = s && 'Nyt ' + s; p.hidden = !s; } }
 
+  // Vihje kerran käynnillä, ensimmäiseen kyytiin noustessa. Junan vaihtaminen ei tuo sitä uudelleen.
+  let hinted = false, fullTip = false, hornTip = false;
+  const hint = () => { if (hinted || state.view !== 'chase') return; hinted = true; toast(`Voit liikuttaa näkymää ${matchMedia('(pointer: coarse)').matches ? 'sormella' : 'hiirellä'}.`); };
+  // Vaakatilassa kyydin painikkeet häipyvät, kun ruutuun ei kosketa. Napautus tuo ne takaisin, katseen kääntäminen ei.
+  let idleT; const wake = () => {
+    document.body.classList.remove('idle'); clearTimeout(idleT);
+    if (state.ride && LOW.matches) idleT = setTimeout(() => state.ride && sheet.hidden && !document.querySelector('button:focus-visible, .horn.on') && document.body.classList.add('idle'), 5000);
+  };
+  // Kuunnellaan valmista napautusta: painallus ei saa osua painikkeeseen, joka tuli vasta näkyviin.
+  let from = null; addEventListener('pointerdown', e => (from = [e.clientX, e.clientY]), true);
+  addEventListener('click', e => { if (!e.clientX || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 10) wake(); }); addEventListener('keydown', wake); LOW.addEventListener('change', wake);
+  const fullName = () => ride.querySelector('.full')?.setAttribute('aria-label', isFull() ? 'Poistu koko ruudun tilasta' : 'Koko ruutu');
+  new MutationObserver(fullName).observe(document.body, { attributeFilter: ['class'] });
   function rideUI() {
-    const t = state.ride; ride.hidden = !t; if (!t) { ride.innerHTML = ''; return; }
-    ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Takaa'], ['cab', 'Ohjaamo'], ['window', 'Ikkuna']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="ic share" aria-label="Jaa juna">${SHARE}</button><button class="off">Poistu</button></div>`;
+    hornUp(); wake(); const t = state.ride; ride.hidden = !t; if (!t) { ride.innerHTML = ''; leaveFull(); return; }
+    ride.innerHTML = `<div class="r1">${badge(t)}<div class="nxt"><b></b><span></span></div><div class="spd"></div></div><div class="r2"><div class="seg">${[['chase', 'Ulkoa'], ['cab', 'Ohjaamo'], ['window', 'Vaunu']].map(([a, b]) => `<button data-v="${a}" aria-pressed="${state.view === a}">${b}</button>`).join('')}</div><button class="ic share" aria-label="Jaa juna">${SHARE}</button><button class="off">Poistu</button></div><button class="ic full ${nativeFull ? '' : 'own'}">${FULL}</button>${act.tiltSupported() ? `<button class="ic tilt" aria-label="Käännä katsetta puhelinta kallistamalla" aria-pressed="${state.tilt}" ${state.view === 'chase' ? 'hidden' : ''}>${TILT}</button>` : ''}<div class="cab" ${state.view === 'cab' ? '' : 'hidden'}><button class="ic wipe" aria-label="Tuulilasin pyyhkijät" aria-pressed="${state.wipers}">${WIPERS}</button>${hornSupported() ? `<button class="ic horn" aria-label="Äänitorvi">${HORN}</button>` : ''}</div>`;
+    const full = ride.querySelector('.full'); fullName();
+    full.onclick = e => {
+      if (isFull()) return leaveFull(); // napautus tuo samalla painikkeet
+      e.stopPropagation(); enterFull(); if (LOW.matches) { clearTimeout(idleT); document.body.classList.add('idle'); }
+      if (!nativeFull && !standalone() && !fullTip) { fullTip = true; toast('Napauta ruutua, niin painikkeet palaavat. Selaimen palkit saat pois, kun avaat Raidelinnun Safarissa ja lisäät sen jakovalikosta Koti-valikkoon.', 9000); }
+    };
+    const tilt = ride.querySelector('.tilt'); if (tilt) tilt.onclick = async () => {
+      const a = await act.toggleTilt(); tilt.setAttribute('aria-pressed', state.tilt);
+      if (a === 'granted') toast('Kallista puhelinta, niin katse kääntyy.'); else if (a !== 'off') toast('Liiketunnistin ei ole käytössä. Sulje selain kokonaan ja avaa se uudelleen, niin lupaa voi pyytää uudestaan.');
+    };
+    const cab = ride.querySelector('.cab'), wipe = cab.querySelector('.wipe'), horn = cab.querySelector('.horn');
+    wipe.onclick = () => wipe.setAttribute('aria-pressed', act.toggleWipers());
+    if (horn) bindHorn(horn);
     ride.querySelector('.share').onclick = e => share(t, e.currentTarget);
     ride.querySelector('.off').onclick = () => { act.stopRide(); train(t); };
-    ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); })); hudAt = 0; hud();
+    ride.querySelectorAll('.seg button').forEach(b => (b.onclick = () => { state.view = b.dataset.v; if (tilt) tilt.hidden = state.view === 'chase'; hornUp(); cab.hidden = state.view !== 'cab'; if (!cab.hidden) primeHorn(); ride.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#toast').hidden = true; hint(); })); hudAt = 0; hud(); hint();
   }
+  /** Torvi soi niin kauan kuin painiketta pidetään pohjassa. Näppäimistöllä ja ruudunlukijalla tulee yksi töräys. */
+  function bindHorn(b) {
+    const up = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); hornUp(); wake(); };
+    b.onpointerdown = e => { if (e.button) return; b.setPointerCapture(e.pointerId); b.classList.add('on'); hornDown(); };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = up; b.oncontextmenu = e => e.preventDefault();
+    b.onclick = e => {
+      if (!e.detail) { hornDown(); setTimeout(hornUp, 700); }
+      if (!hornTip && /iPhone|iPad/.test(navigator.userAgent)) { hornTip = true; toast('Pidä pohjassa, niin torvi soi pidempään. Jos ääntä ei kuulu, ota puhelimen äänetön tila pois.', 6000); }
+    };
+  }
+  document.addEventListener('visibilitychange', () => document.hidden && hornUp());
   /** Puhelimen oma jakovalikko; jos sitä ei ole, linkki kopioidaan. */
   async function share(t, btn) {
     const url = shareUrl(t, new URL('.', location.origin + location.pathname).href);
@@ -94,9 +142,9 @@ export function createUI(app, act) {
     const m = n && Math.max(0, Math.round(((n.est || n.sched) - Date.now()) / 6e4)); ride.querySelector('.nxt span').innerHTML = n ? `${n.dep ? 'lähtee' : 'perillä'} ${hm(n.est || n.sched)}${m <= 90 ? `, ${m} min` : ''} · ${late(act.delay(t))}` : esc(title(t));
   }
   const count = () => { const n = [...state.trains.values()].filter(act.visible).length; $('#count').textContent = `${n} junaa liikkeellä`; const v = mode === 'train' && sheet.querySelector('[data-v]'); if (v) v.textContent = Math.round(arg.speed) + ' km/h'; };
-  let tt; function toast(m) { const e = $('#toast'); e.textContent = m; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => (e.hidden = true), 4500); }
+  let tt; function toast(m, ms = 4500) { const e = $('#toast'); e.textContent = m; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => (e.hidden = true), ms); }
   $('#aboutX').onclick = () => $('#about').close(); $('#about').onclick = e => { if (e.target.id === 'about') $('#about').close(); };
   $('#searchBtn').onclick = () => (mode === 'search' ? close() : search()); $('#layersBtn').onclick = () => (mode === 'layers' ? close() : layers());
   addEventListener('keydown', e => { if ($('#about').open) return; if (e.key === 'Escape') state.ride ? ride.querySelector('.off').click() : close(); if (e.key === '/' && e.target.tagName !== 'INPUT') { e.preventDefault(); search(); } });
-  return { train, station, close, count, toast, ride: rideUI, hud, refresh: () => { if (mode === 'train') train(arg); if (state.ride) ride.querySelector('.badge').outerHTML = badge(state.ride); }, offline: () => ($('#count').textContent = 'Junatiedot eivät vastaa, yritetään uudelleen') };
+  return { train, station, close, count, toast, ride: rideUI, hud, weather, refresh: () => { if (mode === 'train') train(arg); if (state.ride) ride.querySelector('.badge').outerHTML = badge(state.ride); }, offline: () => ($('#count').textContent = 'Junatiedot eivät vastaa, yritetään uudelleen') };
 }

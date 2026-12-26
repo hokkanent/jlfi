@@ -1,14 +1,15 @@
 // Matkustamon ikkunoiden valo pimeällä: vaimea kajo maahan ja radan lähellä oleviin puihin ja pylväisiin.
 // Ei oikeita valonlähteitä: maahan piirretään yksi läpikuultava kaistale, ja puut sävytetään etäisyyden mukaan.
 import * as THREE from 'three';
+import { BEAM, REACH } from './headlight.js';
 
 const STEP = 9, OUT = [1.7, 6, 17], MAX = 64; // m radan suunnassa, m keskilinjasta, poikkileikkauksia
 const WARM = new THREE.Color('#ffd09a');
 
 export class WindowSpill {
-  constructor(scene3d) {
-    this.s3 = scene3d; this.rows = new Map(); this.key = '';
-    this.tint = { pts: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, k: { value: 0 }, warm: { value: WARM } };
+  constructor(scene3d, head) {
+    this.s3 = scene3d; this.head = head; this.rows = new Map(); this.key = '';
+    this.tint = { pts: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, k: { value: 0 }, warm: { value: WARM } }; this.snow = { value: 0 }; this.snowTint = { value: new THREE.Color(.8, .8, .8) }; // lumen peittävyys 0–1 ja sävy
     const g = this.geometry = new THREE.BufferGeometry(), n = MAX * OUT.length * 2;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('at', new THREE.BufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage)); // matka radalla, etäisyys keskilinjasta
@@ -54,21 +55,36 @@ export class WindowSpill {
     return [1, -1].flatMap(side => OUT.map(o => { const X = x + nx * o * side, Y = y + ny * o * side, q = s3.unlocal(X, Y); return [X, Y, s3.ground(q[0], q[1]) + .2, o]; }));
   }
 
-  /** Lisää materiaaliin lämmin kajo junan suunnasta. */
+  /** Ratapenkka lumen alla: sepeli peittyy lähes kokonaan, pölkyt jäävät kuultamaan. */
+  snowy(mat) {
+    mat.onBeforeCompile = sh => { sh.uniforms.snow = this.snow; sh.uniforms.snowTint = this.snowTint; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float snow; uniform vec3 snowTint;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, snowTint, snow * .72);'); };
+    return mat;
+  }
+  /** Lisää materiaaliin lämmin kajo junan suunnasta ja etuvalojen keila. */
   tinted(mat) {
     mat.onBeforeCompile = sh => {
-      sh.uniforms.spillPts = this.tint.pts; sh.uniforms.spillK = this.tint.k; sh.uniforms.spillWarm = this.tint.warm;
+      sh.uniforms.spillPts = this.tint.pts; sh.uniforms.spillK = this.tint.k; sh.uniforms.spillWarm = this.tint.warm; sh.uniforms.headPos = this.head.uniforms.pos; sh.uniforms.headDir = this.head.uniforms.dir; sh.uniforms.headK = this.head.lit; sh.uniforms.headLow = this.head.uniforms.low; sh.uniforms.snow = this.snow; sh.uniforms.snowTint = this.snowTint;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        uniform vec3 spillPts[4]; uniform float spillK; varying float vSpill;`).replace('#include <project_vertex>', `#include <project_vertex>
+        uniform vec3 spillPts[4]; uniform float spillK, snow; varying float vSpill, vSnow, vHead; uniform vec3 headPos, headDir; uniform float headK, headLow; ${BEAM}`).replace('#include <project_vertex>', `#include <project_vertex>
+        vSnow = snow * .9 * smoothstep(.05, .85, normalize(mat3(instanceMatrix) * objectNormal).z); // lumi kertyy ylöspäin osoittaville pinnoille
         vSpill = 0.;
         if (spillK > 0.) {
           vec3 w = (instanceMatrix * vec4(transformed, 1.)).xyz, near = spillPts[0]; float best = 1e9;
           for (int i = 0; i < 3; i++) { vec3 a = spillPts[i], ab = spillPts[i + 1] - a, q = a + ab * clamp(dot(w - a, ab) / max(dot(ab, ab), .01), 0., 1.); float d = distance(w.xy, q.xy); if (d < best) { best = d; near = q; } }
           float up = w.z - near.z - 2.; vec3 n = normalize(mat3(instanceMatrix) * objectNormal), to = normalize(near + vec3(0., 0., 2.) - w);
           vSpill = spillK * (.35 + .65 * max(dot(n, to), 0.)) / (1. + best * best / 45. + up * up / 30.) * smoothstep(34., 14., best);
+        }
+        vHead = 0.;
+        if (headK > 0.) {
+          vec3 w = (instanceMatrix * vec4(transformed, 1.)).xyz, v = w - headPos; float a = dot(v.xy, headDir.xy);
+          if (a > 0. && a < ${REACH}.) {
+            float up = max(v.z - 1., 0.) / (3. + a * .13); vec3 n = normalize(mat3(instanceMatrix) * objectNormal);
+            vHead = headK * beam(a, abs(v.x * headDir.y - v.y * headDir.x), headLow) * exp(-up * up) * (.3 + .7 * max(dot(n, -normalize(v)), 0.));
+          }
         }`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 spillWarm; varying float vSpill;')
-        .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * spillWarm * vSpill * 2.6;\n#include <opaque_fragment>');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 spillWarm, snowTint; varying float vSpill, vSnow, vHead;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, snowTint, vSnow);')
+        .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * (spillWarm * vSpill * 2.6 + vec3(1., .9, .72) * vHead * 8.);\n#include <opaque_fragment>');
     };
     return mat;
   }

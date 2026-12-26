@@ -26,3 +26,19 @@ export function sunMoment(kind, lat, lng, now = new Date()) {
   const top = pts.reduce((a, b) => (b[1] > a[1] ? b : a)), half = kind === 'aamu' ? pts.filter(p => p[0] <= top[0]) : kind === 'ilta' ? pts.filter(p => p[0] >= top[0]) : pts;
   return half.reduce((a, b) => (Math.abs(b[1] - want) < Math.abs(a[1] - want) ? b : a))[0];
 }
+
+const rgb = hex, str = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+const blend = (a, b, t) => { const x = hex(a), y = hex(b); return str(x.map((v, i) => v + (y[i] - v) * t)); };
+/** Lumi vaalentaa maan ja valon. s = peittävyys 0–1 */
+export function snowy(e, s) {
+  if (s < .02) return { ...e, snow: 0 }; const dark = Math.max(0, (e.lamp - .3) / .7), white = blend(blend('#eef2f8', '#3f4a5c', dark), e.fog, .22), out = { ...e, snow: s, snowTone: white };
+  for (const [k, a] of Object.entries({ land: .92, farm: .95, grass: .9, town: .82, wood: .75, road: .6, major: .35, casing: .35, building: .12, hemiGround: .5 })) out[k] = blend(e[k], white, a * s);
+  const v = hex(e.hemiSky), l = v[0] * .3 + v[1] * .59 + v[2] * .11; out.hemiSky = blend(e.hemiSky, str([l, l, l]), .6 * s); // muuten sininen taivas värjää lumen
+  return out;
+}
+/** Pilvet harmaannuttavat taivaan ja himmentävät auringon, sumu tuo taivaanrannan väriin samaa harmaata. */
+export function weathered(e, w) {
+  const c = Math.max(w.cloud ** 2, w.fog); if (c < .02) return e; const out = { ...e, sunI: e.sunI * (1 - .85 * c), hemiI: e.hemiI * (1 + .12 * c * (1 - e.lamp)) };
+  const gray = (k, dim, amount) => { const v = rgb(e[k]), l = (v[0] * .3 + v[1] * .59 + v[2] * .11) * dim; out[k] = str(v.map((x, i) => x + (l * [.98, 1, 1.03][i] - x) * amount)); };
+  gray('sky', 1.12, .9 * c); gray('horizon', .93, .85 * c); gray('fog', .95, .8 * c); gray('hemiSky', 1, .6 * c); return out;
+}
