@@ -10,7 +10,9 @@ Nouse junan kyytiin: seuraa mitä tahansa Suomen junaa ulkoa, ohjaamosta tai vau
 
 > **Tämä on kokeellinen projekti.** Kartta voi muuttua, toimia väärin tai olla poissa käytöstä ilman ennakkoilmoitusta. Tarkista matkasi aikataulut aina junayhtiöltä.
 
-Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulotteisella kartalla. Voit katsoa koko maata kerralla, lähentää yhteen junaan ja nousta sen kyytiin. Nimi tulee siitä, että raiteita katsotaan lintuperspektiivistä. Inspiraationa sovelluksen tekemiseen on ollut Alankomaiden joukkoliikennekartta [OVNL](https://ovnl.matttimmermans.com).
+Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulotteisella kartalla. Voit katsoa koko maata kerralla, lähentää yhteen junaan ja nousta sen kyytiin. Nimi tulee siitä, että raiteita katsotaan lintuperspektiivistä.
+
+Inspiraationa sovelluksen tekemiseen: [OVNL](https://ovnl.matttimmermans.com), tekijä Matt Timmermans.
 
 ## Mitä kartalla voi tehdä
 
@@ -199,5 +201,3 @@ Terrain Tiles -aineiston pyytämä maininta Euroopan ja koko maailman korkeuksis
 | [GitHub Pages](https://pages.github.com/) ja GitHub Actions | Julkaisu ja junasivujen yöajo | Palvelu |
 
 Lisäksi käytetään selaimen omia rajapintoja, kuten WebGL 2 ja Web Audio. Kirjastojen omat riippuvuudet ja täydet lisenssitekstit ovat tiedostossa [licenses.txt](https://hokkanent.github.io/raidelintu/licenses.txt).
-
-Inspiraationa sovelluksen tekemiseen: [OVNL](https://ovnl.matttimmermans.com), tekijä Matt Timmermans.
