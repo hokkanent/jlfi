@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 const STEP = 6, ROWS = 64, OUT = [-44, -32, -23, -16, -10.5, -6, -2.2, 2.2, 6, 10.5, 16, 23, 32, 44]; // m radan suunnassa, poikkileikkauksia, m keskilinjasta
 const WARM = new THREE.Vector3(1, .93, .78);
+const POWER = .8; // valoteho
 export const REACH = STEP * (ROWS - 2);
 
 /** Valon voimakkuus 0–1. a = matka keulasta eteenpäin (m), l = etäisyys valon keskilinjasta (m), low = 0 kaukovalot, 1 lyhyet. */
@@ -43,7 +44,7 @@ export class Headlight {
   begin(lamp) { this.used = 0; this.lamp = Math.max(0, (lamp - .3) / .7); this.main = false; } // päivällä valo ei erotu maasta
   end() {
     for (let i = this.used; i < this.pool.length; i++) this.pool[i].visible = false;
-    for (const m of this.meshes) m.visible = this.main; this.uniforms.k.value = this.lamp; this.lit.value = this.main ? this.lamp : 0;
+    for (const m of this.meshes) m.visible = this.main; const k = this.lamp * POWER; this.uniforms.k.value = k; this.lit.value = this.main ? k : 0;
   }
   lit = { value: 0 }; // puiden ja pylväiden valo
 

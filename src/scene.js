@@ -90,7 +90,7 @@ export class Scene3D {
         const end = i === 0 ? 1 : i === t.cars.length - 1 ? -1 : 0;
         for (const e of t.cars.length === 1 ? [1, -1] : [end]) if (e) {
           const h = L / 2 + .15 * k, col = e > 0 ? [1, .95, .8] : [1, .08, .04], w = .75 * k;
-          for (const q of [-w, w]) light([cx + F.x * h * e + X.x * q, cy + F.y * h * e + X.y * q, cz + F.z * h * e + 1.35 * k], col, (e > 0 ? (1.5 + 2.5 * this.lamp) * (1 - .45 * t.low * this.lamp) * (1 + 1.5 * (1 - t.low) * this.lamp * Math.max(0, -F.dot(V)) ** 2) : .7 + .9 * this.lamp) * k);
+          for (const q of [-w, w]) light([cx + F.x * h * e + X.x * q, cy + F.y * h * e + X.y * q, cz + F.z * h * e + 1.35 * k], col, (e > 0 ? (1.5 + 2.5 * this.lamp) * (1 - .45 * t.low * this.lamp) * (1 + 1.1 * (1 - t.low) * this.lamp * Math.max(0, -F.dot(V)) ** 2) : .7 + .9 * this.lamp) * k);
           if (e > 0 && this.lamp > .2) {
             const front = new THREE.Vector3(cx + F.x * h, cy + F.y * h, cz + F.z * h);
             if (t.main && this.scenery.visible) this.head.addMain(t.path, t.s, front, F, t.low);
