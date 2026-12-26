@@ -2,6 +2,7 @@ name: Junasivut
 on:
   schedule:
     - cron: '17 1 * * *' # Suomen aikaa 3.17 talvella, 4.17 kesällä
+    - cron: '43 3 * * *' # varalla, koska GitHub voi jättää ajastetun ajon väliin
   workflow_dispatch:
 permissions:
   contents: write
