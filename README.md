@@ -32,7 +32,7 @@ Raidelintu näyttää Suomen rautateillä juuri nyt liikkuvat junat kolmiulottei
 
 **Taivas, sää ja maisema**
 
-- **Oikea taivas.** Aurinko, kuu ja tähdet ovat oikeilla paikoillaan, ja maisema valaistuu niiden mukaan. Pimeällä matkustamon ikkunoista lankeaa valoa radan varteen.
+- **Oikea taivas.** Aurinko, kuu ja tähdet ovat oikeilla paikoillaan, ja maisema valaistuu niiden mukaan. Pimeällä veturin etuvalot valaisevat radan, maaston ja puut, ja matkustamon ikkunoista lankeaa valoa radan varteen.
 - **Oikea sää.** Pilvet, sade, lumisade, sumu ja lumipeite tulevat lähimmiltä sääasemilta. Taivaan ja sään saa kummankin asetuksista pois.
 - **Oma näkymä.** Valon voi asettaa aamuksi, päiväksi, illaksi tai yöksi. Ilmakuvat, maaston muodot, puut ja rakennukset saa pois päältä, ja junista voi näyttää vain kaukojunat, lähijunat tai yli viisi minuuttia myöhässä olevat.
 
@@ -110,6 +110,7 @@ Osoitteen loppuun lisätty `?debug` tuo kartan tilan selaimen konsoliin nimellä
 | `src/horn.js`, `src/horn.mp3` | Äänitorvi ja sen äänitys |
 | `src/full.js` | Koko ruudun tila |
 | `src/spill.js` | Matkustamon ikkunoista maastoon lankeava valo |
+| `src/headlight.js` | Veturin etuvalojen keila radalla, maastossa ja puissa |
 | `src/mapstyle.js` | Pohjakartan ulkoasu |
 | `src/env.js` | Värit ja valo auringon korkeuden, sään ja lumen mukaan |
 | `src/sky.js` | Aurinko, kuu, tähdet ja pilvet |

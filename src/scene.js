@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MercatorCoordinate } from 'maplibre-gl';
 import { carModel, setWindowLight, treeGeometries } from './models.js';
 import { WindowSpill } from './spill.js';
+import { Headlight } from './headlight.js';
 import { Interior } from './interior.js';
 import { Sky } from './sky.js';
 import { Precipitation } from './precip.js';
@@ -23,7 +24,7 @@ export class Scene3D {
   }
   onAdd(map, gl) {
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
-    this.renderer.autoClear = false; this.spill = new WindowSpill(this);
+    this.renderer.autoClear = false; this.head = new Headlight(this); this.spill = new WindowSpill(this, this.head);
     this.initGlow(); this.initTrack(); this.initTrees();
   }
   setOrigin(lon, lat) {
@@ -58,21 +59,16 @@ export class Scene3D {
       fragmentShader: 'varying vec3 c; void main(){ float d=length(gl_PointCoord-.5)*2.; if(d>1.) discard; float a=pow(1.-d,2.5)+smoothstep(.22,.1,d); gl_FragColor=vec4(c*a,a); }',
     }));
     this.glow.frustumCulled = false; this.scene.add(this.glow);
-    // Valokiila radalla veturin edessä
-    const b = new THREE.BufferGeometry();
-    b.setAttribute('position', new THREE.Float32BufferAttribute([-1.2, 0, 0, 1.2, 0, 0, 7, 75, 0, -7, 75, 0], 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute([.42, 0, .58, 0, 1, 1, 0, 1], 2)); b.setIndex([0, 1, 2, 0, 2, 3]);
-    this.beamMat = new THREE.ShaderMaterial({ uniforms: { k: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      vertexShader: 'varying vec2 u; void main(){u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec2 u; uniform float k; void main(){ float w=mix(.08,.5,u.y); float a=smoothstep(w,0.,abs(u.x-.5))*pow(1.-u.y,1.4)*smoothstep(0.,.05,u.y)*.5*k; gl_FragColor=vec4(vec3(1.,.92,.74)*a,a);}' });
-    this.beamGeo = b; this.beams = [];
   }
 
-  /** list: [{ path, s, cars:[[malli, käännetty]], scale, lit }]; lit = ikkunoiden valo lankeaa maastoon */
+  /** list: [{ path, s, cars:[[malli, käännetty]], scale, lit, main }]; lit = ikkunoiden valo lankeaa maastoon, main = etuvalot valaisevat maaston ja puut */
   placeTrains(list) {
-    let n = 0, g = 0, bm = 0; const ga = this.glow?.geometry.attributes; if (!ga) return;
+    let n = 0, g = 0; const ga = this.glow?.geometry.attributes; if (!ga) return;
     const light = (p, c, size) => { if (g >= 600) return; ga.position.setXYZ(g, ...p); ga.color.setXYZ(g, ...c); ga.size.setX(g, size); g++; };
     const up = new THREE.Vector3(0, 0, 1), F = new THREE.Vector3(), X = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
-    let lit = false;
+    // Etuvalo häikäisee, kun sitä katsotaan edestä.
+    const vb = this.map.getBearing() * Math.PI / 180, vp = this.map.getPitch() * Math.PI / 180, V = new THREE.Vector3(Math.sin(vb) * Math.sin(vp), Math.cos(vb) * Math.sin(vp), -Math.cos(vp));
+    let lit = false; this.head.begin(this.lamp);
     for (const t of list) {
       let s = t.s; const k = t.scale;
       if (t.lit && this.lamp > .25) { // valaistut vaunut ensimmäisestä viimeiseen; veturit ja tavaravaunut eivät valaise
@@ -94,18 +90,18 @@ export class Scene3D {
         const end = i === 0 ? 1 : i === t.cars.length - 1 ? -1 : 0;
         for (const e of t.cars.length === 1 ? [1, -1] : [end]) if (e) {
           const h = L / 2 + .15 * k, col = e > 0 ? [1, .95, .8] : [1, .08, .04], w = .75 * k;
-          for (const q of [-w, w]) light([cx + F.x * h * e + X.x * q, cy + F.y * h * e + X.y * q, cz + F.z * h * e + 1.35 * k], col, (e > 0 ? 1.5 + 2.5 * this.lamp : .7 + .9 * this.lamp) * k);
+          for (const q of [-w, w]) light([cx + F.x * h * e + X.x * q, cy + F.y * h * e + X.y * q, cz + F.z * h * e + 1.35 * k], col, (e > 0 ? (1.5 + 2.5 * this.lamp) * (1 + 1.5 * this.lamp * Math.max(0, -F.dot(V)) ** 2) : .7 + .9 * this.lamp) * k);
           if (e > 0 && this.lamp > .2) {
-            const q = this.beams[bm] || (this.beams[bm] = new THREE.Mesh(this.beamGeo, this.beamMat)); if (!q.parent) this.scene.add(q); bm++;
-            q.visible = true; q.matrixAutoUpdate = false; q.frustumCulled = false; M.makeBasis(X.clone().multiplyScalar(k), F.clone().multiplyScalar(k), Z).setPosition(cx + F.x * h, cy + F.y * h, cz + F.z * h + .35); q.matrix.copy(M);
+            const front = new THREE.Vector3(cx + F.x * h, cy + F.y * h, cz + F.z * h);
+            if (t.main && this.scenery.visible) this.head.addMain(t.path, t.s, front, F);
+            else this.head.addFlat(M.makeBasis(X.clone().multiplyScalar(k), F.clone().multiplyScalar(k), Z).setPosition(front.x, front.y, front.z + .35));
           }
         }
       }
     }
     if (!lit) this.spill.hide();
     for (let i = n; i < this.cars.length; i++) this.cars[i].visible = false;
-    for (let i = bm; i < this.beams.length; i++) this.beams[i].visible = false;
-    this.beamMat.uniforms.k.value = this.lamp; this.glow.geometry.setDrawRange(0, g); for (const a of Object.values(ga)) a.needsUpdate = true;
+    this.head.end(); this.glow.geometry.setDrawRange(0, g); for (const a of Object.values(ga)) a.needsUpdate = true;
   }
 
   initTrack() {
@@ -217,19 +213,19 @@ export class Scene3D {
 
   /** Siirrä paikallista origoa ja rakenna lähiympäristö tarvittaessa. */
   updateScenery(lon, lat, zoom, force) {
-    const moved = dist(lon, lat, this.o.lon, this.o.lat) > 4000; if (moved) this.setOrigin(lon, lat);
+    const moved = dist(lon, lat, this.o.lon, this.o.lat) > 4000; if (moved) { this.setOrigin(lon, lat); this.head?.reset(); }
     const on = zoom > 15; this.scenery.visible = on; if (!on || !this.trees) { if (moved) this.at = null; return; }
     if (!this.graph) return; // rataverkko on vielä latautumassa
     // Juuri ladattu ruutu ei ole aina heti luettavissa, joten sitä kysytään hetken ajan uudelleen.
     const now = performance.now(), fresh = now < this.areasUntil && now - this.asked > 400 && (this.asked = now, this.collectAreas());
-    if (moved || force || !this.at || dist(lon, lat, ...this.at) > 220) { this.at = [lon, lat]; this.spill.reset(); this.buildTrack(lon, lat); this.buildTrees(lon, lat); }
+    if (moved || force || !this.at || dist(lon, lat, ...this.at) > 220) { this.at = [lon, lat]; this.spill.reset(); this.head.reset(); this.buildTrack(lon, lat); this.buildTrees(lon, lat); }
     else if (fresh) this.buildTrees(...this.at);
     if (fresh && this.areasUntil === Infinity) this.areasUntil = now + 2000;
   }
   /** Nosta rata ja puut maanpinnan mukaan heti, kun tarkemmat korkeudet latautuvat. Muuten ne jäisivät hetkeksi maan alle. */
   settle() {
     if (!this.at || !this.scenery.visible) return; const d = this.sink(); if (d < .1) return;
-    this.spill.reset(); this.buildTrack(...this.at); if (d < .4) return;
+    this.spill.reset(); this.head.reset(); this.buildTrack(...this.at); if (d < .4) return;
     for (const t of this.trees) { const m = t.instanceMatrix.array; for (let i = 0; i < t.count; i++) { const q = this.unlocal(m[i * 16 + 12], m[i * 16 + 13]); m[i * 16 + 14] = this.ground(q[0], q[1]) - .2; } t.instanceMatrix.needsUpdate = true; }
   }
   /** Paljonko maanpinta on siirtynyt radan rakentamisen jälkeen (m). */
