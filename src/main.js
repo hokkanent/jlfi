@@ -15,7 +15,7 @@ import { consist, carLength } from './models.js';
 import { fetchLocations, fetchStations, fetchTrains, fetchTrainsById, currentUnits } from './data.js';
 import { createUI, LOW } from './ui.js';
 import { trainHash, parseHash, notRunning } from './share.js';
-import { clamp, angleDiff, dist } from './geo.js';
+import { clamp, angleDiff, dist } from './geo.js'; import { dimForMeetings } from './meeting.js';
 
 setWorkerUrl(workerUrl); addProtocol('photo', photoProtocol); addProtocol('maasto', heightProtocol);
 const $ = q => document.querySelector(q);
@@ -269,8 +269,9 @@ function frame(now) {
   for (const t of state.trains.values()) {
     const s = t.motion.step(T, dt); if (s === null) continue; t.p = t.motion.at(s); t.scale = scale;
     if (!visible(t) && t !== state.ride && t !== state.selected) continue; list.push(t);
-    if (near && dist(t.p[0], t.p[1], c.lng, c.lat) < reach) { setCars(t); solid.push({ id: t.id, path: t.motion, s, cars: t.cars, scale, lit: t === state.ride, main: t === state.ride, d: dist(t.p[0], t.p[1], c.lng, c.lat) }); }
+    if (near && dist(t.p[0], t.p[1], c.lng, c.lat) < reach) { setCars(t); solid.push({ id: t.id, path: t.motion, s, cars: t.cars, scale, low: 0, train: t, lit: t === state.ride, main: t === state.ride, d: dist(t.p[0], t.p[1], c.lng, c.lat) }); }
   }
+  dimForMeetings(solid.map(x => x.train), dt); for (const x of solid) x.low = x.train.low;
   // Kartalla tarkat etuvalot saa valittu juna tai muuten lähin.
   if (!state.ride && solid.length) (solid.find(x => x.id === state.selected?.id) || solid.reduce((a, b) => (b.d < a.d ? b : a))).main = true;
   const was = busy; scene.placeTrains(solid); busy = solid.length > 0 || !!state.ride || scene.precip.active; scene.sky.drift(dt, weather.wind);

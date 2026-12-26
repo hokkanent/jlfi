@@ -61,7 +61,7 @@ export class Scene3D {
     this.glow.frustumCulled = false; this.scene.add(this.glow);
   }
 
-  /** list: [{ path, s, cars:[[malli, käännetty]], scale, lit, main }]; lit = ikkunoiden valo lankeaa maastoon, main = etuvalot valaisevat maaston ja puut */
+  /** list: [{ path, s, cars:[[malli, käännetty]], scale, lit, main, low }]; low = lyhyet valot 0–1, lit = ikkunoiden valo lankeaa maastoon, main = etuvalot valaisevat maaston ja puut */
   placeTrains(list) {
     let n = 0, g = 0; const ga = this.glow?.geometry.attributes; if (!ga) return;
     const light = (p, c, size) => { if (g >= 600) return; ga.position.setXYZ(g, ...p); ga.color.setXYZ(g, ...c); ga.size.setX(g, size); g++; };
@@ -90,11 +90,11 @@ export class Scene3D {
         const end = i === 0 ? 1 : i === t.cars.length - 1 ? -1 : 0;
         for (const e of t.cars.length === 1 ? [1, -1] : [end]) if (e) {
           const h = L / 2 + .15 * k, col = e > 0 ? [1, .95, .8] : [1, .08, .04], w = .75 * k;
-          for (const q of [-w, w]) light([cx + F.x * h * e + X.x * q, cy + F.y * h * e + X.y * q, cz + F.z * h * e + 1.35 * k], col, (e > 0 ? (1.5 + 2.5 * this.lamp) * (1 + 1.5 * this.lamp * Math.max(0, -F.dot(V)) ** 2) : .7 + .9 * this.lamp) * k);
+          for (const q of [-w, w]) light([cx + F.x * h * e + X.x * q, cy + F.y * h * e + X.y * q, cz + F.z * h * e + 1.35 * k], col, (e > 0 ? (1.5 + 2.5 * this.lamp) * (1 - .45 * t.low * this.lamp) * (1 + 1.5 * (1 - t.low) * this.lamp * Math.max(0, -F.dot(V)) ** 2) : .7 + .9 * this.lamp) * k);
           if (e > 0 && this.lamp > .2) {
             const front = new THREE.Vector3(cx + F.x * h, cy + F.y * h, cz + F.z * h);
-            if (t.main && this.scenery.visible) this.head.addMain(t.path, t.s, front, F);
-            else this.head.addFlat(M.makeBasis(X.clone().multiplyScalar(k), F.clone().multiplyScalar(k), Z).setPosition(front.x, front.y, front.z + .35));
+            if (t.main && this.scenery.visible) this.head.addMain(t.path, t.s, front, F, t.low);
+            else { const r = k * (1 - .65 * t.low); this.head.addFlat(M.makeBasis(X.clone().multiplyScalar(r), F.clone().multiplyScalar(r), Z).setPosition(front.x, front.y, front.z + .35)); }
           }
         }
       }

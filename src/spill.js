@@ -63,9 +63,9 @@ export class WindowSpill {
   /** Lisää materiaaliin lämmin kajo junan suunnasta ja etuvalojen keila. */
   tinted(mat) {
     mat.onBeforeCompile = sh => {
-      sh.uniforms.spillPts = this.tint.pts; sh.uniforms.spillK = this.tint.k; sh.uniforms.spillWarm = this.tint.warm; sh.uniforms.headPos = this.head.uniforms.pos; sh.uniforms.headDir = this.head.uniforms.dir; sh.uniforms.headK = this.head.lit; sh.uniforms.snow = this.snow; sh.uniforms.snowTint = this.snowTint;
+      sh.uniforms.spillPts = this.tint.pts; sh.uniforms.spillK = this.tint.k; sh.uniforms.spillWarm = this.tint.warm; sh.uniforms.headPos = this.head.uniforms.pos; sh.uniforms.headDir = this.head.uniforms.dir; sh.uniforms.headK = this.head.lit; sh.uniforms.headLow = this.head.uniforms.low; sh.uniforms.snow = this.snow; sh.uniforms.snowTint = this.snowTint;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        uniform vec3 spillPts[4]; uniform float spillK, snow; varying float vSpill, vSnow, vHead; uniform vec3 headPos, headDir; uniform float headK; ${BEAM}`).replace('#include <project_vertex>', `#include <project_vertex>
+        uniform vec3 spillPts[4]; uniform float spillK, snow; varying float vSpill, vSnow, vHead; uniform vec3 headPos, headDir; uniform float headK, headLow; ${BEAM}`).replace('#include <project_vertex>', `#include <project_vertex>
         vSnow = snow * .9 * smoothstep(.05, .85, normalize(mat3(instanceMatrix) * objectNormal).z); // lumi kertyy ylöspäin osoittaville pinnoille
         vSpill = 0.;
         if (spillK > 0.) {
@@ -79,7 +79,7 @@ export class WindowSpill {
           vec3 w = (instanceMatrix * vec4(transformed, 1.)).xyz, v = w - headPos; float a = dot(v.xy, headDir.xy);
           if (a > 0. && a < ${REACH}.) {
             float up = max(v.z - 1., 0.) / (3. + a * .13); vec3 n = normalize(mat3(instanceMatrix) * objectNormal);
-            vHead = headK * beam(a, abs(v.x * headDir.y - v.y * headDir.x)) * exp(-up * up) * (.3 + .7 * max(dot(n, -normalize(v)), 0.));
+            vHead = headK * beam(a, abs(v.x * headDir.y - v.y * headDir.x), headLow) * exp(-up * up) * (.3 + .7 * max(dot(n, -normalize(v)), 0.));
           }
         }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 spillWarm, snowTint; varying float vSpill, vSnow, vHead;')
